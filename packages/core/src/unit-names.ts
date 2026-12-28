@@ -45,7 +45,7 @@ export const UNIT_NAMES: Record<Exclude<Language, "en">, Record<RecipeUnit, Name
     glass: ["copo", "copos"],
     can: ["lata", "latas"],
     tin: ["lata", "latas"],
-    jar: ["pote", "potes", "vidro", "vidros"],
+    jar: ["vidro", "vidros", "pote", "potes"],
     bottle: ["garrafa", "garrafas"],
     packet: ["pacote", "pacotes"],
     sachet: ["sachê", "sachês", "envelope", "envelopes"],
