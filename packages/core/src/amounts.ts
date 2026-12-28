@@ -1,0 +1,123 @@
+import { findDensity } from "./densities.ts";
+import { formatDecimal, formatFraction } from "./quantity.ts";
+import type { Ingredient } from "./recipe.ts";
+import { convert, findUnit, unitLabel, UNITS, type Unit } from "./units.ts";
+
+/** "original" shows the recipe as it was written. */
+export type MeasureSystem = "original" | "metric" | "us";
+
+export interface DisplayAmount {
+  text: string;
+  unit: string | null;
+  /** True when a volume/weight conversion relied on a typical density. */
+  approximate: boolean;
+}
+
+type Measured = Pick<Ingredient, "quantity" | "quantityMax" | "unit" | "name">;
+
+const CONVERSION_TOLERANCE = 0.03;
+const unit = (id: string) => findUnit(id)!;
+
+function formatConverted(value: number, target: Unit): string {
+  if (target.system !== "metric") {
+    return formatFraction(value, CONVERSION_TOLERANCE) ?? formatDecimal(value);
+  }
+  if (target.toBase !== 1) return formatDecimal(value);
+  // Nobody weighs out 236.6 g: round to what a kitchen scale or jug can show.
+  if (value >= 200) return String(Math.round(value / 10) * 10);
+  if (value >= 100) return String(Math.round(value / 5) * 5);
+  return value >= 10 ? String(Math.round(value)) : String(Number(value.toFixed(1)));
+}
+
+function formatWritten(value: number, target: Unit | null): string {
+  return target?.system === "metric"
+    ? formatDecimal(value)
+    : (formatFraction(value) ?? formatDecimal(value));
+}
+
+/** Formats a value that was converted into the given unit, label included. */
+export function formatMeasure(value: number, target: Unit): string {
+  return `${formatConverted(value, target)} ${unitLabel(target.id, value)}`;
+}
+
+function pickVolumeUs(ml: number): Unit {
+  if (ml < 14) return unit("tsp");
+  if (ml < 58) return unit("tbsp");
+  const cups = ml / unit("cup").toBase;
+  const awkward = cups < 1 && !formatFraction(cups, CONVERSION_TOLERANCE);
+  return unit(awkward ? "tbsp" : "cup");
+}
+
+/** Chooses the unit a cook in the given system would reach for. */
+function pickUnit(from: Unit, quantity: number, name: string, system: MeasureSystem): Unit {
+  if (system === "original" || from.system === system || from.system === "shared") return from;
+  const base = quantity * from.toBase;
+  const density = findDensity(name);
+  const weighed = density && !density.liquid ? density.gPerMl : null;
+
+  if (system === "metric") {
+    if (from.kind === "mass") return unit(base >= 1000 ? "kg" : "g");
+    if (weighed) return unit(base * weighed >= 1000 ? "kg" : "g");
+    return unit(base >= 1000 ? "l" : "ml");
+  }
+  if (from.kind === "volume") return pickVolumeUs(base);
+  if (weighed) return pickVolumeUs(base / weighed);
+  return unit(base >= unit("lb").toBase ? "lb" : "oz");
+}
+
+/** Works out what to show for an ingredient after scaling and unit conversion. */
+export function displayAmount(
+  ingredient: Measured,
+  options: { factor?: number; system?: MeasureSystem; unit?: string | null } = {},
+): DisplayAmount | null {
+  if (ingredient.quantity === null) {
+    return ingredient.unit ? { text: ingredient.unit, unit: ingredient.unit, approximate: false } : null;
+  }
+  const factor = options.factor ?? 1;
+  const low = ingredient.quantity * factor;
+  const high = ingredient.quantityMax === null ? null : ingredient.quantityMax * factor;
+  const from = findUnit(ingredient.unit);
+  const range = (format: (value: number) => string) => {
+    const [a, b] = [format(low), high === null ? null : format(high)];
+    return b === null || a === b ? a : `${a}–${b}`;
+  };
+  const written = (): DisplayAmount => {
+    const label = ingredient.unit && unitLabel(ingredient.unit, high ?? low);
+    const number = range((value) => formatWritten(value, from));
+    return { text: label ? `${number} ${label}` : number, unit: ingredient.unit, approximate: false };
+  };
+  if (!from) return written();
+
+  const target =
+    findUnit(options.unit) ?? pickUnit(from, high ?? low, ingredient.name, options.system ?? "original");
+  const density = findDensity(ingredient.name)?.gPerMl;
+  const top = convert(high ?? low, from, target, density);
+  if (target.id === from.id || top === null) return written();
+
+  const number = range((value) => formatConverted(convert(value, from, target, density)!, target));
+  return {
+    text: `${number} ${unitLabel(target.id, top)}`,
+    unit: target.id,
+    approximate: from.kind !== target.kind,
+  };
+}
+
+/** The span in which each unit is practical, so nobody is offered "90 tsp" or "0.02 kg". */
+const PRACTICAL_RANGE: Record<string, [min: number, max: number]> = {
+  tsp: [0.12, 12], tbsp: [0.5, 16], cup: [0.12, 40], "fl oz": [0.5, 64], ml: [1, 5000], l: [0.5, 100],
+  g: [1, 5000], kg: [0.5, 100], oz: [0.25, 64], lb: [0.25, 100],
+};
+
+/** Every sensible way to measure this ingredient, for picking a unit on the fly. */
+export function equivalentAmounts(ingredient: Measured, factor = 1): DisplayAmount[] {
+  const from = findUnit(ingredient.unit);
+  if (!from || ingredient.quantity === null) return [];
+  const density = findDensity(ingredient.name)?.gPerMl;
+  return UNITS.filter((target) => {
+    if (target.id === from.id) return true;
+    const range = PRACTICAL_RANGE[target.id];
+    const value = convert(ingredient.quantity! * factor, from, target, density);
+    // The margin keeps exact limits such as 16 tbsp in a cup despite rounding in the unit table.
+    return range !== undefined && value !== null && value >= range[0] * 0.99 && value <= range[1] * 1.01;
+  }).map((target) => displayAmount(ingredient, { factor, unit: target.id })!);
+}

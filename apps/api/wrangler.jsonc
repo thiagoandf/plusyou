@@ -1,0 +1,28 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "plusyou",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+
+  // The website is served from the same Worker, so there is one thing to deploy
+  // and no CORS. Only /api/* runs code; every other path is a static file.
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*"]
+  },
+
+  // Uncomment and set your subdomain. Cloudflare creates the DNS record on deploy.
+  // "routes": [{ "pattern": "recipes.example.com", "custom_domain": true }],
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "plusyou-recipes",
+      // Replace with the id printed by `wrangler d1 create plusyou-recipes`.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
