@@ -36,26 +36,35 @@ Open http://localhost:5173 and sign in with `dev-edit-token`. `npm test` and `np
 
 ## Deploy to your subdomain
 
-First time, from `apps/api`:
+The site runs at https://recipes.thiago.page. The database and both secrets already exist there, so to have Cloudflare deploy every push to `main` (Workers Builds), only step 3 is left. The full setup, in the Cloudflare dashboard, is:
 
-1. `npx wrangler login`
-2. `npx wrangler d1 create plusyou-recipes`, then put the id it prints in `database_id` in `wrangler.jsonc`.
-3. In `wrangler.jsonc`, uncomment `routes` and set your subdomain. The domain must be on the same Cloudflare account, and the subdomain must not already have a CNAME record.
-4. From the repository root: `npm run deploy`
-5. Back in `apps/api`, set the tokens. Generate each with `openssl rand -hex 32`:
-   ```sh
-   npx wrangler secret put EDIT_TOKEN    # you, on the website
-   npx wrangler secret put AGENT_TOKEN   # your import agent
-   ```
+1. Create a D1 database named `plusyou-recipes`. Put its id in `database_id` in `apps/api/wrangler.jsonc` and push.
+2. In the database's console, run the SQL in `apps/api/migrations`, one statement at a time.
+3. Under Workers & Pages, create an application from this repository:
 
-Until a token is set, nobody can write. After that, `npm run deploy` from the root is all you need; it also applies new database migrations.
+   | Setting | Value |
+   | --- | --- |
+   | Name | `plusyou` (must match `name` in `wrangler.jsonc`) |
+   | Root directory | `/apps/api` |
+   | Build command | `cd ../.. && npm ci && npm run build` |
+   | Deploy command | `npx wrangler deploy` |
+
+4. In the Worker's settings, add two secrets, each generated with `openssl rand -hex 32`: `EDIT_TOKEN` for you, on the website, and `AGENT_TOKEN` for an import agent.
+
+The subdomain is set under `routes` in `wrangler.jsonc`. It must not already have a CNAME record.
+
+Cloudflare's default build token cannot change databases, so a push does not apply new migrations. Run those in the D1 console before pushing the code that needs them.
+
+To deploy from a computer instead, run `npx wrangler login` in `apps/api`, then `npm run deploy` from the root. That applies migrations too.
+
+Until a token is set, nobody can write.
 
 Recipes are readable by anyone who has the address. To make the site private, put Cloudflare Access in front of the subdomain; an agent then needs an Access service token as well.
 
 ## Backup
 
 ```sh
-curl https://recipes.example.com/api/export > recipes.json
+curl https://recipes.thiago.page/api/export > recipes.json
 ```
 
 Each entry in the file can be sent back with `PUT /api/recipes/<slug>`.

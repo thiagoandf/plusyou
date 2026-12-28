@@ -13,15 +13,14 @@
     "run_worker_first": ["/api", "/api/*"]
   },
 
-  // Uncomment and set your subdomain. Cloudflare creates the DNS record on deploy.
-  // "routes": [{ "pattern": "recipes.example.com", "custom_domain": true }],
+  // Cloudflare creates the DNS record on deploy.
+  "routes": [{ "pattern": "recipes.thiago.page", "custom_domain": true }],
 
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "plusyou-recipes",
-      // Replace with the id printed by `wrangler d1 create plusyou-recipes`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "cbcf86f4-7278-4f14-9566-714a9859f72c",
       "migrations_dir": "migrations"
     }
   ]
