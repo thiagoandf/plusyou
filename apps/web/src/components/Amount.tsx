@@ -9,6 +9,7 @@ import {
   type MeasureSystem,
 } from "@plusyou/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useMessages } from "../i18n/index.ts";
 import { UnitOptions } from "./UnitOptions.tsx";
 
 const withSign = (amount: DisplayAmount) =>
@@ -21,6 +22,7 @@ export function Amount({ ingredient, factor, system, language }: {
   system: MeasureSystem;
   language: Language;
 }) {
+  const m = useMessages().recipe;
   const [unit, setUnit] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -71,13 +73,13 @@ export function Amount({ ingredient, factor, system, language }: {
         type="button"
         className="amount"
         aria-expanded={open}
-        aria-label={`${withSign(amount)}, show in other units`}
+        aria-label={m.showOtherUnits(withSign(amount))}
         onClick={() => setOpen(!open)}
       >
         {withSign(amount)}
       </button>
       {open && (
-        <div ref={popup} className={`amount-popup ${above ? "above" : ""}`} role="group" aria-label={`${ingredient.name} in other units`}>
+        <div ref={popup} className={`amount-popup ${above ? "above" : ""}`} role="group" aria-label={m.inOtherUnits(ingredient.name)}>
           {options.map((option) => (
             <button
               key={option.unit}
@@ -93,15 +95,13 @@ export function Amount({ ingredient, factor, system, language }: {
             </button>
           ))}
           <label>
-            <span>Other unit</span>
+            <span>{m.otherUnit}</span>
             <select value={amount.unit!} onChange={(event) => setUnit(event.target.value)}>
               <UnitOptions units={units} language={language} />
             </select>
           </label>
           {!densityOf(ingredient) && (
-            <p className="muted">
-              No typical weight is known for {ingredient.name}, so it can't switch between volume and weight.
-            </p>
+            <p className="muted">{m.noWeight(ingredient.name)}</p>
           )}
         </div>
       )}

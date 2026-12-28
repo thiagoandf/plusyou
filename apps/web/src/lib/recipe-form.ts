@@ -10,6 +10,7 @@ import {
   type Step,
   type Translation,
 } from "@plusyou/core";
+import type { Messages } from "../i18n/index.ts";
 
 /** A text in each language it has been written in. */
 export type Texts = Partial<Record<Language, string>>;
@@ -220,22 +221,25 @@ export function toRecipeInput(form: FormState): RecipeInput {
   };
 }
 
-const FIELD_NAMES: Record<string, string> = {
-  title: "Title", description: "Description", imageUrl: "Photo link", source: "Source",
-  servings: "Yield", servingsUnit: "Yield unit", prepMinutes: "Prep time", cookMinutes: "Cook time",
-  tags: "Tags", notes: "Notes", quantity: "amount", unit: "unit", name: "name", note: "note",
-  text: "text", section: "section",
+const PART_NAMES: Record<string, (m: Messages) => string> = {
+  title: (m) => m.form.title, description: (m) => m.form.description, imageUrl: (m) => m.form.photoLink,
+  source: (m) => m.form.source, servings: (m) => m.form.yield, servingsUnit: (m) => m.form.yieldUnit,
+  prepMinutes: (m) => m.form.prepMinutes, cookMinutes: (m) => m.form.cookMinutes, tags: (m) => m.tags,
+  notes: (m) => m.notes, quantity: (m) => m.form.amount, unit: (m) => m.form.unit, name: (m) => m.form.ingredient,
+  note: (m) => m.form.note, text: (m) => m.form.text, section: (m) => m.rows.sectionHeading,
 };
 
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** "ingredients.1.quantity" -> "Ingredient 2, amount"; "translations.en.title" -> "English: Title" */
-export function describePath(path: string): string {
+export function describePath(path: string, m: Messages): string {
   const translation = /^translations\.([^.]+)\.(.+)$/.exec(path);
   const language = LANGUAGE_IDS.find((id) => id === translation?.[1]);
-  if (translation && language) return `${languageInfo(language).label}: ${describePath(translation[2]!)}`;
+  if (translation && language) return `${languageInfo(language).label}: ${describePath(translation[2]!, m)}`;
   const [field = "", index, part = ""] = path.split(".");
   if ((field === "ingredients" || field === "steps") && index !== undefined) {
-    const label = `${field === "steps" ? "Step" : "Ingredient"} ${Number(index) + 1}`;
-    return part ? `${label}, ${FIELD_NAMES[part] ?? part}` : label;
+    const row = capitalize(m.rows[field === "steps" ? "step" : "ingredient"].numbered(Number(index) + 1));
+    return part ? `${row}, ${(PART_NAMES[part]?.(m) ?? part).toLowerCase()}` : row;
   }
-  return FIELD_NAMES[field] ?? field;
+  return PART_NAMES[field]?.(m) ?? field;
 }

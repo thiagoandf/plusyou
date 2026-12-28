@@ -1,12 +1,14 @@
 import { normalizeTag } from "@plusyou/core";
 import { XIcon } from "@phosphor-icons/react";
 import { useState } from "react";
+import { useMessages } from "../i18n/index.ts";
 
 export function TagInput({ tags, known, onChange }: {
   tags: string[];
   known: string[];
   onChange: (tags: string[]) => void;
 }) {
+  const m = useMessages();
   const [draft, setDraft] = useState("");
   const add = (text: string) => {
     const added = text.split(",").map(normalizeTag).filter(Boolean);
@@ -15,11 +17,11 @@ export function TagInput({ tags, known, onChange }: {
   };
   return (
     <div className="field">
-      <label className="label" htmlFor="tag-input">Tags</label>
+      <label className="label" htmlFor="tag-input">{m.tags}</label>
       {tags.length > 0 && (
         <div className="chips">
           {tags.map((tag) => (
-            <button key={tag} type="button" className="chip" aria-label={`Remove tag ${tag}`} onClick={() => onChange(tags.filter((t) => t !== tag))}>
+            <button key={tag} type="button" className="chip" aria-label={m.form.removeTag(tag)} onClick={() => onChange(tags.filter((t) => t !== tag))}>
               {tag} <XIcon aria-hidden="true" />
             </button>
           ))}
@@ -42,7 +44,7 @@ export function TagInput({ tags, known, onChange }: {
         {known.filter((tag) => !tags.includes(tag)).map((tag) => <option key={tag} value={tag} />)}
       </datalist>
       <small id="tag-hint" className="muted">
-        Press Enter after each one. Write “cuisine:thai” to file it under a Cuisine group.
+        {m.form.tagHint}
       </small>
     </div>
   );

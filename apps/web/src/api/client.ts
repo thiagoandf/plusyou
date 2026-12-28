@@ -1,5 +1,6 @@
-import type { Recipe, RecipeInput, RecipeSummary, TagCount } from "@plusyou/core";
+import { countTags, filterRecipes, type Recipe, type RecipeInput, type RecipeSummary, type TagCount } from "@plusyou/core";
 import { API_BASE } from "../config.ts";
+import { readSavedCopy, setUsingSavedCopy, writeSavedCopy } from "./saved-copy.ts";
 import { getToken } from "./session.ts";
 
 export class ApiError extends Error {
@@ -39,6 +40,50 @@ async function request<T>(
   return data;
 }
 
+/** How long to wait on a poor connection before showing the saved copy. */
+const PATIENCE_MS = 5000;
+
+/** Reads from the server, or from the copy saved on this device when the server can't be reached. */
+async function read<T>(path: string, fromCopy: (recipes: Recipe[]) => T | undefined, signal?: AbortSignal): Promise<T> {
+  const copy = await readSavedCopy();
+  const saved = (copy && fromCopy(copy)) ?? undefined;
+  if (saved === undefined) return request<T>(path, { signal });
+
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal?.addEventListener("abort", abort);
+  const timer = setTimeout(abort, PATIENCE_MS);
+  try {
+    const fresh = await request<T>(path, { signal: controller.signal });
+    setUsingSavedCopy(false);
+    return fresh;
+  } catch (error) {
+    if (signal?.aborted || (error instanceof ApiError && error.status !== 0)) throw error;
+    setUsingSavedCopy(true);
+    return saved;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+  }
+}
+
+/** Saves every recipe on this device, for reading without a connection. */
+export async function refreshSavedCopy() {
+  try {
+    await writeSavedCopy(await request<{ recipes: Recipe[] }>("/export"));
+    setUsingSavedCopy(false);
+  } catch {
+    // The copy from last time stays.
+  }
+}
+
+/** Keeps the saved copy in step after a change. */
+async function write<T>(path: string, options: { method: string; body?: unknown }): Promise<T> {
+  const result = await request<T>(path, options);
+  void refreshSavedCopy();
+  return result;
+}
+
 const recipePath = (slug: string) => `/recipes/${encodeURIComponent(slug)}`;
 
 /** The only place the website knows about HTTP. */
@@ -46,13 +91,18 @@ export const api = {
   listRecipes(filter: { query: string; tags: string[] }, signal?: AbortSignal) {
     const params = new URLSearchParams(filter.tags.map((tag) => ["tag", tag]));
     if (filter.query.trim()) params.set("q", filter.query);
-    return request<{ recipes: RecipeSummary[] }>(`/recipes?${params}`, { signal }).then((r) => r.recipes);
+    return read<{ recipes: RecipeSummary[] }>(`/recipes?${params}`, (saved) => ({ recipes: filterRecipes(saved, filter) }), signal)
+      .then((r) => r.recipes);
   },
-  listTags: (signal?: AbortSignal) => request<{ tags: TagCount[] }>("/tags", { signal }).then((r) => r.tags),
-  getRecipe: (slug: string, signal?: AbortSignal) => request<Recipe>(recipePath(slug), { signal }),
-  createRecipe: (recipe: RecipeInput) => request<Recipe>("/recipes", { method: "POST", body: recipe }),
+  listTags: (signal?: AbortSignal) =>
+    read<{ tags: TagCount[] }>("/tags", (saved) => ({ tags: countTags(saved) }), signal).then((r) => r.tags),
+  getRecipe: (slug: string, signal?: AbortSignal) =>
+    read<Recipe>(recipePath(slug), (saved) => saved.find((recipe) => recipe.slug === slug), signal),
+  /** Never the saved copy: editing an old version would undo newer changes. */
+  getRecipeToEdit: (slug: string, signal?: AbortSignal) => request<Recipe>(recipePath(slug), { signal }),
+  createRecipe: (recipe: RecipeInput) => write<Recipe>("/recipes", { method: "POST", body: recipe }),
   replaceRecipe: (slug: string, recipe: RecipeInput) =>
-    request<Recipe>(recipePath(slug), { method: "PUT", body: recipe }),
-  deleteRecipe: (slug: string) => request<void>(recipePath(slug), { method: "DELETE" }),
+    write<Recipe>(recipePath(slug), { method: "PUT", body: recipe }),
+  deleteRecipe: (slug: string) => write<void>(recipePath(slug), { method: "DELETE" }),
   checkToken: (token: string) => request<void>("/session", { token }),
 };

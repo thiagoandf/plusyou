@@ -17,11 +17,20 @@ Where to make common changes:
 - **Another login method:** replace the `Authorize` function in `apps/api/src/auth.ts`.
 - **Another frontend:** anything that speaks HTTP can use the API. The current site's calls are all in `apps/web/src/api/client.ts`.
 - **A new unit or ingredient weight:** add a row in `packages/core/src/units.ts` or `densities.ts`. Recipes can only use units listed in `units.ts`; their Portuguese names are in `unit-names.ts`.
-- **A new recipe language:** add it in `packages/core/src/language.ts`, then its unit names in `unit-names.ts`.
+- **A new recipe language:** add it in `packages/core/src/language.ts`, then its unit names in `unit-names.ts` and the website's texts in `apps/web/src/i18n`.
+- **Wording on the website:** `apps/web/src/i18n/en.ts` and `pt-BR.ts`. The type checker reports a text missing from either.
+- **The name of a tag in Portuguese:** `tagNames` in `apps/web/src/i18n/pt-BR.ts`. Tags are stored in English.
+- **Icon:** `apps/web/public/favicon.svg`, and the PNG versions of it in `apps/web/public/icons`.
 - **Name and colours:** `apps/web/src/config.ts` and the variables at the top of `apps/web/src/styles/base.css`.
 - **A new recipe field:** `packages/core/src/recipe.ts`, a new file in `apps/api/migrations`, `apps/api/src/storage/d1.ts`, then the form and recipe page.
 
 The API and website deploy as one Worker, so there is a single deploy and no CORS. They only meet over HTTP, so they can be split later.
+
+## Installing and offline use
+
+The site can be installed from the browser's menu ("Add to Home Screen"). A service worker, generated during the build from `apps/web/vite.config.ts`, keeps the site itself on the device. `apps/web/src/api/saved-copy.ts` keeps a copy of every recipe, used when the server can't be reached within five seconds. Adding and editing need a connection.
+
+After a deploy, a device downloads the new version in the background and switches to it on the next page change. The service worker only runs in a production build, not with `npm run dev`.
 
 ## Run it locally
 

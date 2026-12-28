@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { Layout } from "./components/Layout.tsx";
+import { startOffline } from "./lib/pwa.ts";
 import { EditPage } from "./pages/EditPage.tsx";
 import { HomePage } from "./pages/HomePage.tsx";
 import { NotFound } from "./pages/NotFound.tsx";
@@ -24,6 +25,8 @@ const router = createBrowserRouter([
     ],
   },
 ]);
+
+void startOffline();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

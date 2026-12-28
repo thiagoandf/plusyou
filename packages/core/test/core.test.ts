@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   convertTemperaturesInText,
   convertibleUnits,
+  countTags,
   displayAmount,
   equivalentAmounts,
+  filterRecipes,
   findDensity,
   findUnit,
   formatFraction,
@@ -235,5 +237,29 @@ describe("recipe schema", () => {
     expect(slugify("Grandma's Crème Brûlée!")).toBe("grandmas-creme-brulee");
     expect(slugify("おにぎり")).toBe("recipe");
     expect(normalizeTag(":x")).toBe("x");
+  });
+});
+
+describe("searching recipes in memory", () => {
+  const make = (slug: string, tags: string[], input: object) => ({
+    ...recipeInput.parse({ title: slug, tags, ...input }),
+    slug, createdAt: "", updatedAt: "",
+  });
+  const recipes = [
+    make("a", ["meal:dessert", "vegetarian"], {
+      language: "pt-BR", title: "Pudim de pão", ingredients: [{ name: "leite" }],
+      translations: { en: { title: "Bread pudding", ingredients: [{ name: "milk" }] } },
+    }),
+    make("b", ["vegetarian"], { title: "Rice", source: "Vó Amália" }),
+  ];
+  const find = (query: string, tags: string[] = []) => filterRecipes(recipes, { query, tags }).map((r) => r.slug);
+
+  it("needs every word and tag, ignoring accents, in any language", () => {
+    expect([find(""), find("PAO leite"), find("milk pudding"), find("amalia"), find("milk rice")]).toEqual([["a", "b"], ["a"], ["a"], ["b"], []]);
+    expect([find("", ["vegetarian"]), find("", ["vegetarian", "meal:dessert"]), find("rice", ["meal:dessert"])]).toEqual([["a", "b"], ["a"], []]);
+  });
+
+  it("counts tags", () => {
+    expect(countTags(recipes)).toEqual([{ tag: "meal:dessert", count: 1 }, { tag: "vegetarian", count: 2 }]);
   });
 });

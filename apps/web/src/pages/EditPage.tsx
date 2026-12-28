@@ -3,22 +3,24 @@ import { useNavigate, useParams } from "react-router";
 import { ApiError, api } from "../api/client.ts";
 import { Problem } from "../components/Problem.tsx";
 import { RecipeForm } from "../components/RecipeForm.tsx";
-import { useAsync, usePreferredLanguage } from "../lib/hooks.ts";
+import { useLanguage, useMessages } from "../i18n/index.ts";
+import { useAsync } from "../lib/hooks.ts";
 import { NotFound } from "./NotFound.tsx";
 
 /** Creates a recipe at /new, or edits the one named in the URL. */
 export function EditPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const recipe = useAsync(async (signal) => (slug ? await api.getRecipe(slug, signal) : null), [slug]);
-  const [language] = usePreferredLanguage();
+  const recipe = useAsync(async (signal) => (slug ? await api.getRecipeToEdit(slug, signal) : null), [slug]);
+  const language = useLanguage();
+  const m = useMessages();
   const tags = useAsync(api.listTags, []);
 
   if (recipe.error instanceof ApiError && recipe.error.status === 404) return <NotFound />;
   if (recipe.error) return <Problem error={recipe.error} onRetry={recipe.retry} />;
-  if (recipe.data === undefined) return <p className="muted">Loading recipe…</p>;
+  if (recipe.data === undefined) return <p className="muted">{m.loadingRecipe}</p>;
 
-  const heading = recipe.data ? `Edit ${localizeSummary(recipe.data, language).title}` : "Add a recipe";
+  const heading = recipe.data ? m.form.editHeading(localizeSummary(recipe.data, language).title) : m.form.addHeading;
   return (
     <div className="edit">
       <title>{heading}</title>

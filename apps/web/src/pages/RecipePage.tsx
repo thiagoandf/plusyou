@@ -5,8 +5,6 @@ import {
   localizeRecipe,
   type MeasureSystem,
   type Recipe,
-  recipeLanguages,
-  splitTag,
 } from "@plusyou/core";
 import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
@@ -14,12 +12,14 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, api } from "../api/client.ts";
 import { useCanEdit } from "../api/session.ts";
 import { IngredientList } from "../components/IngredientList.tsx";
-import { LanguageSwitch } from "../components/LanguageSwitch.tsx";
 import { Panel } from "../components/Panel.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { SITE_NAME } from "../config.ts";
 import { formatMinutes, isUrl } from "../lib/format.ts";
-import { useAsync, usePreferredLanguage, useWakeLock } from "../lib/hooks.ts";
+import { errorText } from "../i18n/errors.ts";
+import { useLanguage, useMessages } from "../i18n/index.ts";
+import { tagName } from "../i18n/tags.ts";
+import { useAsync, useWakeLock } from "../lib/hooks.ts";
 import { readStored, writeStored } from "../lib/storage.ts";
 import { NotFound } from "./NotFound.tsx";
 
@@ -29,18 +29,19 @@ export function RecipePage() {
 }
 
 function LoadedRecipe({ slug }: { slug: string }) {
+  const m = useMessages();
   const { data, error, retry } = useAsync((signal) => api.getRecipe(slug, signal), [slug]);
   if (error instanceof ApiError && error.status === 404) return <NotFound />;
   if (error) return <Problem error={error} onRetry={retry} />;
-  if (!data) return <p className="muted">Loading recipe…</p>;
+  if (!data) return <p className="muted">{m.loadingRecipe}</p>;
   return <RecipeView recipe={data} />;
 }
 
-const SYSTEMS: { id: MeasureSystem; label: string }[] = [
-  { id: "original", label: "As written" },
-  { id: "metric", label: "Metric" },
-  { id: "us", label: "US" },
-];
+const SYSTEMS = [
+  { id: "original", label: "asWritten" },
+  { id: "metric", label: "metric" },
+  { id: "us", label: "us" },
+] as const satisfies { id: MeasureSystem; label: string }[];
 
 function useMeasureSystem() {
   const [system, setSystem] = useState<MeasureSystem>(
@@ -54,9 +55,8 @@ function useMeasureSystem() {
 }
 
 function RecipeView({ recipe: stored }: { recipe: Recipe }) {
-  const [preferred, setLanguage] = usePreferredLanguage();
-  const recipe = localizeRecipe(stored, preferred);
-  const languages = recipeLanguages(stored);
+  const m = useMessages();
+  const recipe = localizeRecipe(stored, useLanguage());
   const canEdit = useCanEdit();
   const navigate = useNavigate();
   const [system, setSystem] = useMeasureSystem();
@@ -66,20 +66,19 @@ function RecipeView({ recipe: stored }: { recipe: Recipe }) {
 
   // Without a stated yield, the same control multiplies the recipe instead.
   const base = recipe.servings ?? 1;
-  const yieldUnit = recipe.servings === null ? "× recipe" : (recipe.servingsUnit ?? languageInfo(recipe.language).servings);
+  const yieldUnit = recipe.servings === null ? m.recipe.timesRecipe : (recipe.servingsUnit ?? languageInfo(recipe.language).servings);
   const step = recipe.servings === null ? 0.5 : 1;
   const [yieldText, setYieldText] = useState(String(base));
   const wanted = Number(yieldText) > 0 ? Number(yieldText) : base;
   const adjust = (by: number) => setYieldText(String(Math.max(wanted + by, step)));
 
   async function remove() {
-    if (!window.confirm(`Delete “${recipe.title}”? This can't be undone.`)) return;
+    if (!window.confirm(m.recipe.confirmDelete(recipe.title))) return;
     try {
       await api.deleteRecipe(recipe.slug);
       navigate("/");
     } catch (error) {
-      const expired = error instanceof ApiError && error.status === 401;
-      setDeleteError(expired ? "Your edit token no longer works. Sign out, then sign in again." : (error as Error).message);
+      setDeleteError(errorText(error, m));
     }
   }
 
@@ -96,25 +95,24 @@ function RecipeView({ recipe: stored }: { recipe: Recipe }) {
       <title>{`${recipe.title} · ${SITE_NAME}`}</title>
       <header className="recipe-head">
         <div>
-          {languages.length > 1 && <LanguageSwitch value={recipe.language} onChange={setLanguage} available={languages} />}
           <h1>{recipe.title}</h1>
           {recipe.description && <p className="lede">{recipe.description}</p>}
           {(prepMinutes !== null || cookMinutes !== null || source || recipe.tags.length > 0) && (
             <dl className="facts">
-              {prepMinutes !== null && <div><dt className="label">Prep</dt><dd>{formatMinutes(prepMinutes)}</dd></div>}
-              {cookMinutes !== null && <div><dt className="label">Cook</dt><dd>{formatMinutes(cookMinutes)}</dd></div>}
+              {prepMinutes !== null && <div><dt className="label">{m.prep}</dt><dd>{formatMinutes(prepMinutes)}</dd></div>}
+              {cookMinutes !== null && <div><dt className="label">{m.cook}</dt><dd>{formatMinutes(cookMinutes)}</dd></div>}
               {source && (
                 <div>
-                  <dt className="label">From</dt>
+                  <dt className="label">{m.recipe.from}</dt>
                   <dd>{isUrl(source) ? <a href={source} rel="noreferrer">{new URL(source).hostname}</a> : source}</dd>
                 </div>
               )}
               {recipe.tags.length > 0 && (
                 <div>
-                  <dt className="label">Tags</dt>
+                  <dt className="label">{m.tags}</dt>
                   <dd className="tag-links">
                     {recipe.tags.map((tag) => (
-                      <Link key={tag} to={`/?${new URLSearchParams({ tag })}`}>{splitTag(tag).name}</Link>
+                      <Link key={tag} to={`/?${new URLSearchParams({ tag })}`}>{tagName(tag, m)}</Link>
                     ))}
                   </dd>
                 </div>
@@ -124,15 +122,15 @@ function RecipeView({ recipe: stored }: { recipe: Recipe }) {
           <div className="recipe-actions">
             {canEdit && (
               <>
-                <Link to={`/recipes/${recipe.slug}/edit`} className="link-button">Edit</Link>
-                <button type="button" className="link-button" onClick={remove}>Delete</button>
+                <Link to={`/recipes/${recipe.slug}/edit`} className="link-button">{m.recipe.edit}</Link>
+                <button type="button" className="link-button" onClick={remove}>{m.recipe.delete}</button>
               </>
             )}
-            <button type="button" className="link-button" onClick={() => window.print()}>Print</button>
+            <button type="button" className="link-button" onClick={() => window.print()}>{m.recipe.print}</button>
             {"wakeLock" in navigator && (
               <label className="toggle">
                 <input type="checkbox" checked={keepAwake} onChange={(e) => setKeepAwake(e.target.checked)} />
-                Keep screen on
+                {m.recipe.keepScreenOn}
               </label>
             )}
           </div>
@@ -143,39 +141,39 @@ function RecipeView({ recipe: stored }: { recipe: Recipe }) {
 
       <div className="recipe-body">
         {/* Pinned beside the method only when short enough to fit on screen. */}
-        <Panel title="Ingredients" className={`ingredients-panel ${recipe.ingredients.length <= 12 ? "pinned" : ""}`}>
+        <Panel title={m.ingredients} className={`ingredients-panel ${recipe.ingredients.length <= 12 ? "pinned" : ""}`}>
           <div className="panel-body measure-controls">
             <div className="stepper">
-              <button type="button" aria-label="Make less" disabled={wanted <= step} onClick={() => adjust(-step)}><MinusIcon /></button>
+              <button type="button" aria-label={m.recipe.makeLess} disabled={wanted <= step} onClick={() => adjust(-step)}><MinusIcon /></button>
               <input
                 type="number"
                 min="0"
                 step="any"
-                aria-label={recipe.servings === null ? "Multiply recipe by" : `Number of ${yieldUnit}`}
+                aria-label={recipe.servings === null ? m.recipe.multiplyBy : m.recipe.numberOf(yieldUnit)}
                 value={yieldText}
                 onChange={(e) => setYieldText(e.target.value)}
                 onBlur={() => setYieldText(String(wanted))}
               />
-              <button type="button" aria-label="Make more" onClick={() => adjust(step)}><PlusIcon /></button>
+              <button type="button" aria-label={m.recipe.makeMore} onClick={() => adjust(step)}><PlusIcon /></button>
               <span>{yieldUnit}</span>
-              {wanted !== base && <button type="button" className="link-button" onClick={() => setYieldText(String(base))}>Reset</button>}
+              {wanted !== base && <button type="button" className="link-button" onClick={() => setYieldText(String(base))}>{m.recipe.reset}</button>}
             </div>
-            <div className="segmented" role="group" aria-label="Measurements">
+            <div className="segmented" role="group" aria-label={m.recipe.measurements}>
               {SYSTEMS.map(({ id, label }) => (
-                <button key={id} type="button" aria-pressed={system === id} onClick={() => setSystem(id)}>{label}</button>
+                <button key={id} type="button" aria-pressed={system === id} onClick={() => setSystem(id)}>{m.recipe[label]}</button>
               ))}
             </div>
           </div>
           {recipe.ingredients.length ? (
             <IngredientList ingredients={recipe.ingredients} factor={wanted / base} system={system} language={recipe.language} />
           ) : (
-            <p className="panel-body muted">No ingredients listed.</p>
+            <p className="panel-body muted">{m.recipe.noIngredients}</p>
           )}
         </Panel>
 
         <div className="stack">
-          <Panel title="Method" className="method">
-            {recipe.steps.length === 0 && <p className="panel-body muted">No steps listed.</p>}
+          <Panel title={m.method} className="method">
+            {recipe.steps.length === 0 && <p className="panel-body muted">{m.recipe.noSteps}</p>}
             {stepGroups.map((group) => (
               <section key={group.first}>
                 {group.section && <h3 className="section-title">{group.section}</h3>}
@@ -191,7 +189,7 @@ function RecipeView({ recipe: stored }: { recipe: Recipe }) {
             ))}
           </Panel>
           {recipe.notes && (
-            <Panel title="Notes">
+            <Panel title={m.notes}>
               <p className="panel-body prose">{convertTemperaturesInText(recipe.notes, system)}</p>
             </Panel>
           )}

@@ -1,16 +1,4 @@
-import { type Language, matchLanguage } from "@plusyou/core";
 import { useCallback, useEffect, useState } from "react";
-import { readStored, writeStored } from "./storage.ts";
-
-/** The language to read recipes in: the last one chosen, or else the browser's. */
-export function usePreferredLanguage() {
-  const [language, setLanguage] = useState<Language>(() => matchLanguage(readStored("language") ?? navigator.language));
-  const choose = (next: Language) => {
-    setLanguage(next);
-    writeStored("language", next);
-  };
-  return [language, choose] as const;
-}
 
 interface AsyncState<T> {
   data?: T;

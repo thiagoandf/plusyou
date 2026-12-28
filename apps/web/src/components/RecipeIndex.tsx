@@ -1,5 +1,7 @@
-import { languageInfo, type RecipeSummary, splitTag } from "@plusyou/core";
+import { languageInfo, type RecipeSummary } from "@plusyou/core";
 import { Link } from "react-router";
+import { useMessages } from "../i18n/index.ts";
+import { tagName } from "../i18n/tags.ts";
 import { formatMinutes } from "../lib/format.ts";
 
 const totalTime = (recipe: RecipeSummary) => (recipe.prepMinutes ?? 0) + (recipe.cookMinutes ?? 0);
@@ -21,14 +23,15 @@ function TimeBar({ recipe, longest }: { recipe: RecipeSummary; longest: number }
 }
 
 export function RecipeIndex({ recipes }: { recipes: RecipeSummary[] }) {
+  const m = useMessages();
   const longest = Math.max(...recipes.map(totalTime), 1);
   return (
     <>
       <div className="index-row index-head" aria-hidden="true">
-        <span>Name</span>
-        <span>Tags</span>
-        <span className="legend"><i className="prep" />Prep <i className="cook" />Cook</span>
-        <span>Makes</span>
+        <span>{m.home.name}</span>
+        <span>{m.tags}</span>
+        <span className="legend"><i className="prep" />{m.prep} <i className="cook" />{m.cook}</span>
+        <span>{m.home.makes}</span>
       </div>
       <ul>
         {recipes.map((recipe) => (
@@ -37,7 +40,7 @@ export function RecipeIndex({ recipes }: { recipes: RecipeSummary[] }) {
               <Link to={`/recipes/${recipe.slug}`}>{recipe.title}</Link>
               {recipe.description && <small>{recipe.description}</small>}
             </span>
-            <span className="index-tags">{recipe.tags.map((tag) => splitTag(tag).name).join(", ")}</span>
+            <span className="index-tags">{recipe.tags.map((tag) => tagName(tag, m)).join(", ")}</span>
             <TimeBar recipe={recipe} longest={longest} />
             <span className="index-yield">
               {recipe.servings !== null && <>{recipe.servings} <small>{recipe.servingsUnit ?? languageInfo(recipe.language).servings}</small></>}

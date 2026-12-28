@@ -1,5 +1,13 @@
-import { fold, type Language, type Recipe, type RecipeSummary, type TagCount } from "@plusyou/core";
-import type { RecipeFilter, RecipeStore } from "./types.ts";
+import {
+  type Language,
+  type Recipe,
+  type RecipeFilter,
+  type RecipeSummary,
+  searchText,
+  searchWords,
+  type TagCount,
+} from "@plusyou/core";
+import type { RecipeStore } from "./types.ts";
 
 interface SummaryRow {
   slug: string;
@@ -77,20 +85,6 @@ const toRecipe = (row: RecipeRow): Recipe => ({
   translations: readTranslations(row),
 });
 
-const searchText = (recipe: Recipe) =>
-  fold(
-    [
-      recipe.source,
-      ...recipe.tags,
-      ...[recipe, ...Object.values(recipe.translations)].flatMap((text) => [
-        text.title,
-        text.description,
-        text.notes,
-        ...text.ingredients.map((ingredient) => ingredient.name),
-      ]),
-    ].join(" \n "),
-  );
-
 export class D1RecipeStore implements RecipeStore {
   constructor(private readonly db: D1Database) {}
 
@@ -99,7 +93,7 @@ export class D1RecipeStore implements RecipeStore {
     const params: unknown[] = [];
     // Word lists travel as one JSON parameter, so their length can't hit D1's
     // bound-parameter limit. instr() is used because D1 caps LIKE patterns at 50 bytes.
-    const words = fold(query).split(" ").filter(Boolean);
+    const words = searchWords(query);
     if (words.length) {
       conditions.push("NOT EXISTS (SELECT 1 FROM json_each(?) WHERE instr(search_text, value) = 0)");
       params.push(JSON.stringify(words));

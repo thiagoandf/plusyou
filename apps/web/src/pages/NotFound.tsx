@@ -1,12 +1,14 @@
 import { Link } from "react-router";
+import { useMessages } from "../i18n/index.ts";
 
 export function NotFound() {
+  const m = useMessages().notFound;
   return (
     <div className="empty">
-      <title>Not found</title>
-      <h1>There's nothing at this address</h1>
-      <p>The recipe may have been deleted, or the link may be mistyped.</p>
-      <Link to="/" className="button">See all recipes</Link>
+      <title>{m.title}</title>
+      <h1>{m.heading}</h1>
+      <p>{m.explanation}</p>
+      <Link to="/" className="button">{m.seeAll}</Link>
     </div>
   );
 }

@@ -5,6 +5,7 @@ export * from "./language.ts";
 export * from "./localize.ts";
 export * from "./quantity.ts";
 export * from "./recipe.ts";
+export * from "./search.ts";
 export * from "./tags.ts";
 export * from "./temperature.ts";
 export * from "./text.ts";

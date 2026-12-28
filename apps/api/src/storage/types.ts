@@ -1,11 +1,4 @@
-import type { Recipe, RecipeSummary, TagCount } from "@plusyou/core";
-
-export interface RecipeFilter {
-  /** Every word must appear somewhere in the recipe. */
-  query?: string;
-  /** Recipes must carry all of these tags. */
-  tags?: string[];
-}
+import type { Recipe, RecipeFilter, RecipeSummary, TagCount } from "@plusyou/core";
 
 /**
  * Everything the API needs from a database. To move off D1, implement this

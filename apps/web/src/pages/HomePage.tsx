@@ -2,17 +2,18 @@ import { localizeSummary } from "@plusyou/core";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client.ts";
 import { useCanEdit } from "../api/session.ts";
-import { LanguageSwitch } from "../components/LanguageSwitch.tsx";
 import { Panel } from "../components/Panel.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { RecipeIndex } from "../components/RecipeIndex.tsx";
 import { TagFilter } from "../components/TagFilter.tsx";
 import { SITE_NAME } from "../config.ts";
-import { useAsync, useDebounced, usePreferredLanguage } from "../lib/hooks.ts";
+import { useLanguage, useMessages } from "../i18n/index.ts";
+import { useAsync, useDebounced } from "../lib/hooks.ts";
 
 export function HomePage() {
   const canEdit = useCanEdit();
-  const [language, setLanguage] = usePreferredLanguage();
+  const language = useLanguage();
+  const m = useMessages();
   // Filters live in the URL, so a filtered list can be bookmarked and Back works.
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
@@ -40,24 +41,23 @@ export function HomePage() {
   return (
     <div className="split">
       <title>{SITE_NAME}</title>
-      <Panel title="Find" className="find">
+      <Panel title={m.home.find} className="find">
         <div className="panel-body">
           <input
             type="search"
-            aria-label="Search recipes"
-            placeholder="name or ingredient"
+            aria-label={m.home.search}
+            placeholder={m.home.searchPlaceholder}
             value={query}
             onChange={(e) => update({ query: e.target.value }, true)}
           />
-          <LanguageSwitch value={language} onChange={setLanguage} label="Show recipes in" />
           <TagFilter tags={tags.data ?? []} selected={selected} onChange={(next) => update({ tags: next })} />
         </div>
       </Panel>
       <div aria-busy={recipes.loading}>
         {recipes.error && <Problem error={recipes.error} onRetry={recipes.retry} />}
-        {!list && recipes.loading && <p className="muted">Loading recipes…</p>}
+        {!list && recipes.loading && <p className="muted">{m.loadingRecipes}</p>}
         {list && list.length > 0 && (
-          <Panel title="Recipes" level="h1" hint={filtered ? `${list.length} found` : list.length} className="index">
+          <Panel title={m.home.recipes} level="h1" hint={filtered ? m.home.found(list.length) : list.length} className="index">
             <RecipeIndex recipes={list} />
           </Panel>
         )}
@@ -65,13 +65,13 @@ export function HomePage() {
           <div className="empty">
             {filtered ? (
               <>
-                <p>No recipe matches all of that.</p>
-                <button type="button" className="button" onClick={() => update({ query: "", tags: [] })}>Clear search and tags</button>
+                <p>{m.home.noMatch}</p>
+                <button type="button" className="button" onClick={() => update({ query: "", tags: [] })}>{m.home.clearFilters}</button>
               </>
             ) : (
               <>
-                <p>No recipes yet.</p>
-                {canEdit ? <Link to="/new" className="button">Add the first one</Link> : <p className="muted">Sign in to add the first one.</p>}
+                <p>{m.home.empty}</p>
+                {canEdit ? <Link to="/new" className="button">{m.home.addFirst}</Link> : <p className="muted">{m.home.signInToAdd}</p>}
               </>
             )}
           </div>
