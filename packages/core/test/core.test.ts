@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   convertTemperaturesInText,
+  convertibleUnits,
   displayAmount,
   equivalentAmounts,
   findDensity,
   findUnit,
   formatFraction,
+  localizeRecipe,
+  matchLanguage,
   normalizeTag,
   parseIngredientLine,
   parseIngredientList,
@@ -13,6 +16,7 @@ import {
   parseStepList,
   recipeInput,
   recipeJsonSchema,
+  recipeLanguages,
   slugify,
 } from "../src/index.ts";
 
@@ -25,6 +29,7 @@ describe("quantities", () => {
     ["2", 2, null], ["1 1/2", 1.5, null], ["1½", 1.5, null], ["½", 0.5, null], ["1-1/2", 1.5, null],
     ["0.25", 0.25, null], ["1,5", 1.5, null], ["1,000", 1000, null], ["2-3", 2, 3], ["2 to 3", 2, 3],
     ["1/2 – 1", 0.5, 1], ["1 1/2-2", 1.5, 2], ["1⁄4", 0.25, null],
+    ["1 e 1/2", 1.5, null], ["1 e ½", 1.5, null], ["2 a 3", 2, 3],
   ])("parses %s", (text, quantity, quantityMax) => {
     expect(parseQuantity(text)).toEqual({ quantity, quantityMax });
   });
@@ -85,6 +90,20 @@ describe("displayAmount", () => {
   });
 });
 
+describe("choosing any unit", () => {
+  it("offers all units, but crosses to weight only for known ingredients", () => {
+    expect(convertibleUnits(item(1, "cup", "sugar"))).toEqual(expect.arrayContaining(["gallon", "dl", "g", "lb"]));
+    expect(convertibleUnits(item(1, "cup", "kale"))).toContain("gallon");
+    expect(convertibleUnits(item(1, "cup", "kale"))).not.toContain("g");
+    expect(convertibleUnits(item(2, "clove", "garlic"))).toEqual([]);
+    expect(convertibleUnits(item(null, "cup", "milk"))).toEqual([]);
+  });
+  it("never shows a tiny amount as zero", () => {
+    expect(displayAmount(item(0.125, "tsp", "salt"), { unit: "gallon" })?.text).toBe("0.00016 gallon");
+    expect(displayAmount(item(2, "cup", "milk"), { unit: "dl" })?.text).toBe("4.73 dl");
+  });
+});
+
 describe("temperatures", () => {
   it("converts inside text", () => {
     expect(convertTemperaturesInText("Bake at 350°F for 20 min", "metric")).toBe("Bake at 180°C for 20 min");
@@ -115,6 +134,71 @@ describe("pasted text", () => {
   });
 });
 
+describe("Portuguese", () => {
+  it.each([
+    ["2 xícaras de farinha de trigo, peneirada", { quantity: 2, unit: "cup", name: "farinha de trigo", note: "peneirada" }],
+    ["1 e 1/2 xícara (chá) de açúcar", { quantity: 1.5, unit: "cup", name: "açúcar" }],
+    ["3 colheres de sopa de azeite", { quantity: 3, unit: "tbsp", name: "azeite" }],
+    ["1 colher (chá) de sal", { quantity: 1, unit: "tsp", name: "sal" }],
+    ["2 a 3 dentes de alho", { quantity: 2, quantityMax: 3, unit: "clove", name: "alho" }],
+    ["uma pitada de sal", { quantity: 1, unit: "pinch", name: "sal" }],
+    ["1 lata de leite condensado", { quantity: 1, unit: "can", name: "leite condensado" }],
+    ["3 ovos", { quantity: 3, unit: null, name: "ovos" }],
+    ["Sal a gosto", { quantity: null, unit: null, name: "Sal a gosto" }],
+  ])("reads %s", (line, expected) => {
+    expect(parseIngredientLine(line)).toMatchObject(expected);
+  });
+  it("knows weights by the start of the name", () => {
+    const names = ["farinha de trigo", "açúcar mascavo", "manteiga sem sal", "leite condensado", "leite integral"];
+    expect(names.map((name) => findDensity(name)?.name)).toEqual(["flour", "brown sugar", "butter", "condensed milk", "milk"]);
+    for (const name of ["leite de coco", "leite em pó", "farinha de mandioca", "salsinha"]) expect(findDensity(name)).toBeNull();
+  });
+  it("prints units and decimals", () => {
+    const show = (quantity: number, unit: string, name: string, system?: "metric") =>
+      displayAmount(item(quantity, unit, name), { language: "pt-BR", system })?.text;
+    expect(show(2, "cup", "leite")).toBe("2 xícaras");
+    expect(show(1.5, "tbsp", "sal")).toBe("1 1/2 col. sopa");
+    expect(show(3, "clove", "alho")).toBe("3 dentes");
+    expect(show(3, "lb", "carne", "metric")).toBe("1,36 kg");
+  });
+  it("matches browser languages", () => {
+    expect(["pt-PT", "pt", "en-GB", "de", undefined].map(matchLanguage)).toEqual(["pt-BR", "pt-BR", "en", "en", "en"]);
+  });
+});
+
+describe("translations", () => {
+  const input = {
+    language: "pt-BR" as const, title: "Bolo", description: "Fofinho", servingsUnit: "fatias",
+    ingredients: [{ quantity: 2, unit: "xícaras", name: "farinha especial da vovó", section: "Massa" }, { quantity: 3, name: "ovos" }],
+    steps: [{ text: "Misture" }],
+    translations: { en: { title: "Cake", ingredients: [{ name: "flour", section: "Batter" }, {}], steps: [{ text: "Mix" }] } },
+  };
+  const stored = { ...recipeInput.parse(input), slug: "bolo", createdAt: "", updatedAt: "" };
+
+  it("shows the translation, with the original where text is missing", () => {
+    expect(recipeLanguages(stored)).toEqual(["en", "pt-BR"]);
+    expect(localizeRecipe(stored, "en")).toMatchObject({
+      language: "en", title: "Cake", description: "Fofinho",
+      ingredients: [{ quantity: 2, unit: "cup", name: "flour", section: "Batter" }, { name: "ovos" }],
+      steps: [{ text: "Mix" }],
+    });
+    expect(localizeRecipe(stored, "pt-BR")).toMatchObject({ title: "Bolo", steps: [{ text: "Misture" }] });
+  });
+  it("converts by weight in either language", () => {
+    for (const language of ["en", "pt-BR"] as const) {
+      const [flour] = localizeRecipe(stored, language).ingredients;
+      expect(displayAmount(flour!, { system: "metric", language })?.text).toBe("250 g");
+    }
+  });
+  it("rejects translations that don't line up", () => {
+    const issues = (translations: object) =>
+      recipeInput.safeParse({ ...input, translations }).error?.issues.map((issue) => issue.path.join("."));
+    expect(issues({ en: { title: "Cake", steps: [{ text: "Mix" }] } })).toEqual(["translations.en.ingredients"]);
+    expect(issues({ "pt-BR": { ...input.translations.en } })).toEqual(["translations.pt-BR"]);
+    expect(issues({ fr: { title: "x" } })).toHaveLength(1);
+  });
+});
+
 describe("recipe schema", () => {
   it("normalizes input", () => {
     const recipe = recipeInput.parse({
@@ -132,8 +216,20 @@ describe("recipe schema", () => {
     expect(bad({ ingredients: [{ name: "x", quantity: "lots" }] })).toBe(false);
     expect(bad({ ingredients: [{ name: "x", quantity: 3, quantityMax: 2 }] })).toBe(false);
   });
-  it("exports a JSON Schema", () => {
-    expect(recipeJsonSchema()).toMatchObject({ type: "object", required: ["title"] });
+  it("accepts only known units, in any spelling", () => {
+    const unitOf = (unit: unknown) =>
+      recipeInput.safeParse({ title: "x", ingredients: [{ name: "x", unit }] }).data?.ingredients[0]?.unit;
+    expect(["T", "Cloves", " fl. oz ", "boxes", "", null, undefined].map(unitOf)).toEqual([
+      "tbsp", "clove", "fl oz", "box", null, null, null,
+    ]);
+    const { error } = recipeInput.safeParse({ title: "x", ingredients: [{ name: "x", unit: "glug" }] });
+    expect(error?.issues[0]).toMatchObject({ path: ["ingredients", 0, "unit"] });
+    expect(error?.issues[0]?.message).toContain('"glug" is not a known unit');
+  });
+  it("exports a JSON Schema that lists the units", () => {
+    const schema = recipeJsonSchema();
+    expect(schema).toMatchObject({ type: "object", required: ["title"] });
+    expect(JSON.stringify(schema)).toContain('"enum":["tsp","dessertspoon"');
   });
   it("normalizes slugs and tags", () => {
     expect(slugify("Grandma's Crème Brûlée!")).toBe("grandmas-creme-brulee");

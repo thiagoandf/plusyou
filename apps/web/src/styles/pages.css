@@ -36,6 +36,7 @@
 .recipe-head > div { display: grid; gap: 0.6rem; align-content: start; }
 .recipe-head h1 { font-size: 1.5rem; line-height: 1.25; overflow-wrap: anywhere; }
 .recipe-head > img { width: 100%; max-height: 20rem; object-fit: cover; border: 1px solid var(--border); }
+.recipe-head .language-switch { justify-self: start; }
 .lede { max-width: 70ch; color: var(--muted); }
 .facts { display: flex; flex-wrap: wrap; gap: 0.6rem 2rem; margin-top: 0.4rem; }
 .facts dd { overflow-wrap: anywhere; }
@@ -51,7 +52,7 @@
 .ingredients li + li, .method li + li { border-top: 1px solid var(--border); }
 .ingredients input { align-self: start; margin-top: 0.2rem; }
 .ingredient-name { overflow-wrap: anywhere; }
-.ingredients li:has(input:checked) > span { opacity: 0.45; text-decoration: line-through; }
+.ingredients li:has(input:checked) :is(.amount, .ingredient-name) { opacity: 0.45; text-decoration: line-through; }
 .method li { display: grid; grid-template-columns: 2ch 1fr; gap: 1rem; padding: 0.8rem 0.75rem; font-size: 0.9375rem; line-height: 1.65; }
 .step-number { color: var(--muted); text-align: right; }
 .method p, .prose { max-width: 68ch; white-space: pre-line; overflow-wrap: anywhere; }
@@ -60,6 +61,8 @@
 .edit { display: grid; gap: 1rem; max-width: 54rem; margin: 0 auto; }
 .edit h1 { font-size: 1.25rem; overflow-wrap: anywhere; }
 .recipe-form { display: grid; gap: 1rem; }
+.form-language { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.form-language p { flex: 1 1 16rem; font-size: 0.8125rem; }
 .title-field input { font-weight: 600; }
 .row-list, .row-list ol { display: grid; gap: 0.5rem; }
 .row { display: grid; gap: 0.25rem; }
@@ -98,7 +101,7 @@
 
 @media print {
   :root { --background: #fff; --panel: #fff; --raised: #fff; --foreground: #000; --muted: #444; --border: #bbb; color-scheme: light; }
-  .site-header, .converter, .recipe-actions, .measure-controls { display: none; }
+  .site-header, .converter, .recipe-actions, .language-switch, .measure-controls, .amount-popup { display: none; }
   main { padding: 0; }
   .recipe-body { grid-template-columns: 17rem 1fr; }
   .ingredients-panel.pinned { position: static; }

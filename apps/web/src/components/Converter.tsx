@@ -9,11 +9,9 @@ import {
 } from "@plusyou/core";
 import { XIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
+import { UnitOptions } from "./UnitOptions.tsx";
 
-const groups = [
-  { label: "Volume", units: UNITS.filter((unit) => unit.kind === "volume") },
-  { label: "Weight", units: UNITS.filter((unit) => unit.kind === "mass") },
-];
+const MEASURES = UNITS.map((unit) => unit.id);
 
 function convertAll(amount: string, unit: string, ingredient: string): string[] | null {
   if (unit === "°F" || unit === "°C") {
@@ -59,11 +57,7 @@ export function Converter({ onClose }: { onClose: () => void }) {
         <label className="field">
           <span>Unit</span>
           <select value={unit} onChange={(e) => setUnit(e.target.value)}>
-            {groups.map((group) => (
-              <optgroup key={group.label} label={group.label}>
-                {group.units.map((u) => <option key={u.id} value={u.id}>{u.many}</option>)}
-              </optgroup>
-            ))}
+            <UnitOptions units={MEASURES} />
             <optgroup label="Temperature">
               <option>°C</option>
               <option>°F</option>

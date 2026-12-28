@@ -1,15 +1,18 @@
+import { localizeSummary } from "@plusyou/core";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client.ts";
 import { useCanEdit } from "../api/session.ts";
+import { LanguageSwitch } from "../components/LanguageSwitch.tsx";
 import { Panel } from "../components/Panel.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { RecipeIndex } from "../components/RecipeIndex.tsx";
 import { TagFilter } from "../components/TagFilter.tsx";
 import { SITE_NAME } from "../config.ts";
-import { useAsync, useDebounced } from "../lib/hooks.ts";
+import { useAsync, useDebounced, usePreferredLanguage } from "../lib/hooks.ts";
 
 export function HomePage() {
   const canEdit = useCanEdit();
+  const [language, setLanguage] = usePreferredLanguage();
   // Filters live in the URL, so a filtered list can be bookmarked and Back works.
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
@@ -30,7 +33,9 @@ export function HomePage() {
   };
 
   const filtered = Boolean(query || selected.length);
-  const list = recipes.data;
+  const list = recipes.data
+    ?.map((recipe) => localizeSummary(recipe, language))
+    .sort((a, b) => a.title.localeCompare(b.title, language));
 
   return (
     <div className="split">
@@ -44,6 +49,7 @@ export function HomePage() {
             value={query}
             onChange={(e) => update({ query: e.target.value }, true)}
           />
+          <LanguageSwitch value={language} onChange={setLanguage} label="Show recipes in" />
           <TagFilter tags={tags.data ?? []} selected={selected} onChange={(next) => update({ tags: next })} />
         </div>
       </Panel>

@@ -16,7 +16,8 @@ Where to make common changes:
 - **Another database:** implement `RecipeStore` (`apps/api/src/storage/types.ts`) and swap it in `apps/api/src/index.ts`.
 - **Another login method:** replace the `Authorize` function in `apps/api/src/auth.ts`.
 - **Another frontend:** anything that speaks HTTP can use the API. The current site's calls are all in `apps/web/src/api/client.ts`.
-- **A new unit or ingredient weight:** add a row in `packages/core/src/units.ts` or `densities.ts`.
+- **A new unit or ingredient weight:** add a row in `packages/core/src/units.ts` or `densities.ts`. Recipes can only use units listed in `units.ts`; their Portuguese names are in `unit-names.ts`.
+- **A new recipe language:** add it in `packages/core/src/language.ts`, then its unit names in `unit-names.ts`.
 - **Name and colours:** `apps/web/src/config.ts` and the variables at the top of `apps/web/src/styles/base.css`.
 - **A new recipe field:** `packages/core/src/recipe.ts`, a new file in `apps/api/migrations`, `apps/api/src/storage/d1.ts`, then the form and recipe page.
 

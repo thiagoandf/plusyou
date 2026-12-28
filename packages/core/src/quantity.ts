@@ -5,15 +5,15 @@ const VULGAR: Record<string, string> = {
 };
 const V = `[${Object.keys(VULGAR).join("")}]`;
 const NUMBER = [
-  `\\d+\\s*${V}`, // 1½
+  `\\d+\\s*(?:e\\s+)?${V}`, // 1½, 1 e ½
   V, // ½
-  `\\d+\\s+\\d+\\s*[/⁄]\\s*\\d+`, // 1 1/2
+  `\\d+\\s+(?:e\\s+)?\\d+\\s*[/⁄]\\s*\\d+`, // 1 1/2, 1 e 1/2
   `\\d+-\\d+[/⁄]\\d+`, // 1-1/2
   `\\d+\\s*[/⁄]\\s*\\d+`, // 1/2
   `\\d{1,3}(?:,\\d{3})+(?!\\d)`, // 1,000
   `\\d+(?:[.,]\\d+)?`, // 1.5 or 1,5
 ].join("|");
-const QUANTITY = new RegExp(`^(${NUMBER})(?:\\s*[-–—]\\s*(${NUMBER})|\\s+to\\s+(${NUMBER}))?`);
+const QUANTITY = new RegExp(`^(${NUMBER})(?:\\s*[-–—]\\s*(${NUMBER})|\\s+(?:to|a)\\s+(${NUMBER}))?`);
 
 export interface Quantity {
   quantity: number;
@@ -25,6 +25,7 @@ function parseNumber(raw: string): number | null {
   let text = raw.trim();
   if (/^\d{1,3}(,\d{3})+$/.test(text)) text = text.replace(/,/g, "");
   text = text
+    .replace(/\s*e\s+/, " ")
     .replace(new RegExp(V, "g"), (c) => ` ${VULGAR[c]}`)
     .replace("⁄", "/")
     .replace(",", ".")
@@ -55,7 +56,7 @@ export function readQuantity(text: string): (Quantity & { rest: string }) | null
   };
 }
 
-/** Parses "2", "1 1/2", "1½", "0.5", "2-3", "2 to 3". Null if it isn't just an amount. */
+/** Parses "2", "1 1/2", "1½", "0.5", "2-3", "2 to 3", "2 a 3". Null if it isn't just an amount. */
 export function parseQuantity(text: string): Quantity | null {
   const result = readQuantity(text);
   if (!result || result.rest.trim()) return null;
@@ -82,6 +83,6 @@ export function formatFraction(value: number, tolerance = 0.0101): string | null
 }
 
 export function formatDecimal(value: number): string {
-  const digits = value !== 0 && value < 0.1 ? 3 : 2;
-  return String(Number(value.toFixed(digits)));
+  // Tiny amounts keep two significant digits, so they never print as "0".
+  return String(Number(value < 0.1 ? value.toPrecision(2) : value.toFixed(2)));
 }

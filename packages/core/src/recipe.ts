@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { type Language, LANGUAGE_IDS } from "./language.ts";
 import { parseQuantity } from "./quantity.ts";
 import { normalizeTag } from "./tags.ts";
-import { normalizeUnit } from "./units.ts";
+import { normalizeUnit, RECIPE_UNITS } from "./units.ts";
 
 /**
  * The recipe format. This file is the contract shared by the API, the website
@@ -21,6 +22,17 @@ const isHttpUrl = (value: string) => {
 
 const minutes = z.number().int().min(0).max(100_000).nullish().transform((value) => value ?? null);
 
+/** A closed set. Aliases such as "Tablespoons" are accepted and stored as "tbsp". */
+const recipeUnit = z.preprocess(
+  (value) => (typeof value === "string" ? (value.trim() ? (normalizeUnit(value) ?? value) : null) : value),
+  z
+    .enum(RECIPE_UNITS, {
+      error: ({ input }) =>
+        `${JSON.stringify(input)} is not a known unit. Use one listed by GET /api/units, or leave the unit out and put the wording in the note`,
+    })
+    .nullable(),
+);
+
 const section = optionalText(120).describe(
   'Heading this item belongs under, e.g. "For the sauce". Repeat it on every item in the section.',
 );
@@ -37,12 +49,9 @@ export const ingredientInput = z
       .max(1_000_000)
       .nullish()
       .describe("Upper end of a range. Not needed when quantity is text."),
-    unit: z
-      .string()
-      .trim()
-      .max(40)
+    unit: recipeUnit
       .nullish()
-      .describe('"cup", "tbsp", "g"... or any other word, e.g. "clove". Omit for counted items like eggs.'),
+      .describe("One of the listed units. Omit for counted items like eggs."),
     name: z.string().trim().min(1).max(200).describe('Just the ingredient, e.g. "unsalted butter".'),
     note: optionalText(300).describe('Preparation or remarks, e.g. "softened".'),
     section,
@@ -64,7 +73,7 @@ export const ingredientInput = z
       return z.NEVER;
     }
     if (amount.quantityMax === amount.quantity) amount.quantityMax = null;
-    return { ...amount, unit: unit ? normalizeUnit(unit) : null, ...rest };
+    return { ...amount, unit: unit ?? null, ...rest };
   });
 
 export const stepInput = z.strictObject({
@@ -72,8 +81,33 @@ export const stepInput = z.strictObject({
   section,
 });
 
-export const recipeInput = z.strictObject({
-  title: z.string().trim().min(1).max(200),
+const title = z.string().trim().min(1, "Can't be empty").max(200);
+const language = z.enum(LANGUAGE_IDS);
+
+/**
+ * A recipe's text in another language. Amounts, units, times and tags are not
+ * repeated here, so the versions can't disagree about them.
+ */
+export const translationInput = z.strictObject({
+  title,
+  description: optionalText(2000),
+  servingsUnit: optionalText(40),
+  ingredients: z
+    .array(z.strictObject({ name: optionalText(200), note: optionalText(300), section: optionalText(120) }))
+    .max(200)
+    .default([])
+    .describe("One entry per ingredient of the recipe, in the same order. A missing or null text shows the original."),
+  steps: z
+    .array(z.strictObject({ text: optionalText(5000), section: optionalText(120) }))
+    .max(200)
+    .default([])
+    .describe("One entry per step of the recipe, in the same order."),
+  notes: optionalText(10_000),
+});
+
+const recipeFields = z.strictObject({
+  language: language.default("en").describe("The language of the text outside `translations`, normally the one it was written in."),
+  title,
   description: optionalText(2000).describe("One or two sentences shown in the recipe list."),
   imageUrl: z
     .string()
@@ -96,12 +130,29 @@ export const recipeInput = z.strictObject({
   ingredients: z.array(ingredientInput).max(200).default([]),
   steps: z.array(stepInput).max(200).default([]),
   notes: optionalText(10_000),
+  translations: z
+    .partialRecord(language, translationInput)
+    .default({})
+    .describe("The same recipe in other languages, by language."),
+});
+
+export const recipeInput = recipeFields.superRefine((recipe, ctx) => {
+  for (const [id, translation] of Object.entries(recipe.translations)) {
+    const report = (path: string[], message: string) =>
+      ctx.addIssue({ code: "custom", path: ["translations", id, ...path], message });
+    if (id === recipe.language) report([], "This is the recipe's own language, so it can't also be a translation");
+    for (const list of ["ingredients", "steps"] as const) {
+      const [have, want] = [translation[list].length, recipe[list].length];
+      if (have !== want) report([list], `Has ${have} entries but the recipe has ${want}. They must match one to one`);
+    }
+  }
 });
 
 export type RecipeInput = z.input<typeof recipeInput>;
 export type RecipeData = z.output<typeof recipeInput>;
 export type Ingredient = z.output<typeof ingredientInput>;
 export type Step = z.output<typeof stepInput>;
+export type Translation = z.output<typeof translationInput>;
 
 export interface Recipe extends RecipeData {
   /** Identifies the recipe in URLs. It stays the same when the title changes. */
@@ -110,7 +161,9 @@ export interface Recipe extends RecipeData {
   updatedAt: string;
 }
 
-export type RecipeSummary = Omit<Recipe, "ingredients" | "steps" | "notes">;
+export type RecipeSummary = Omit<Recipe, "ingredients" | "steps" | "notes" | "translations"> & {
+  translations: Partial<Record<Language, Pick<Translation, "title" | "description" | "servingsUnit">>>;
+};
 
 export interface TagCount {
   tag: string;

@@ -1,13 +1,15 @@
 import { ArrowDownIcon, ArrowUpIcon, TrashIcon } from "@phosphor-icons/react";
+import type { Language } from "@plusyou/core";
 import { type ReactNode, useState } from "react";
-import type { SectionRow } from "../lib/recipe-form.ts";
-import { blankSection } from "../lib/recipe-form.ts";
+import { anyText, blankSection, type SectionRow } from "../lib/recipe-form.ts";
 
 type Item = { id: number; kind: "item" };
 
 /** An editable, reorderable list of items and section headings. */
-export function RowList<R extends Item>({ rows, onChange, itemName, blank, parse, pasteHint, children }: {
+export function RowList<R extends Item>({ rows, language, onChange, itemName, blank, parse, pasteHint, children }: {
   rows: (R | SectionRow)[];
+  /** The language section headings are being edited in. */
+  language: Language;
   onChange: (rows: (R | SectionRow)[]) => void;
   itemName: string;
   blank: () => R;
@@ -42,10 +44,10 @@ export function RowList<R extends Item>({ rows, onChange, itemName, blank, parse
               {row.kind === "section" ? (
                 <input
                   aria-label="Section heading"
-                  placeholder="section, e.g. For the sauce"
+                  placeholder={anyText(row.title) || "section, e.g. For the sauce"}
                   autoFocus={row.id === focusId}
-                  value={row.title}
-                  onChange={(e) => replace(index, { ...row, title: e.target.value })}
+                  value={row.title[language] ?? ""}
+                  onChange={(e) => replace(index, { ...row, title: { ...row.title, [language]: e.target.value } })}
                   onKeyDown={(e) => {
                     if (e.key !== "Enter") return;
                     e.preventDefault();

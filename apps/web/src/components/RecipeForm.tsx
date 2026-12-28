@@ -1,35 +1,44 @@
-import { COUNT_UNITS, parseIngredientList, parseStepList, type Recipe, type RecipeInput, recipeInput, UNITS } from "@plusyou/core";
+import { type Language, languageInfo, parseIngredientList, parseStepList, RECIPE_UNITS, type Recipe, type RecipeInput, recipeInput } from "@plusyou/core";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useBlocker } from "react-router";
 import { ApiError } from "../api/client.ts";
 import { setToken } from "../api/session.ts";
 import {
+  anyText,
   blankIngredient,
   blankStep,
   describePath,
   type FormState,
   type IngredientRow,
   ingredientRows,
+  removeLanguage,
   type StepRow,
   stepRows,
   toFormState,
+  type Texts,
   toRecipeInput,
+  writtenLanguages,
 } from "../lib/recipe-form.ts";
+import { LanguageSwitch } from "./LanguageSwitch.tsx";
 import { Panel } from "./Panel.tsx";
 import { RowList } from "./RowList.tsx";
 import { SignInDialog } from "./SignInDialog.tsx";
 import { TagInput } from "./TagInput.tsx";
+import { UnitOptions } from "./UnitOptions.tsx";
 
-type TextField = { [K in keyof FormState]: FormState[K] extends string ? K : never }[keyof FormState];
+type PlainField = "source" | "imageUrl" | "servings" | "prepMinutes" | "cookMinutes";
+type TranslatedField = "title" | "description" | "servingsUnit" | "notes";
 
-export function RecipeForm({ recipe, knownTags, onSave, onSaved, onCancel }: {
+export function RecipeForm({ recipe, initialLanguage, knownTags, onSave, onSaved, onCancel }: {
   recipe?: Recipe;
+  initialLanguage: Language;
   knownTags: string[];
   onSave: (input: RecipeInput) => Promise<Recipe>;
   onSaved: (recipe: Recipe) => void;
   onCancel: () => void;
 }) {
-  const [form, setForm] = useState(() => toFormState(recipe));
+  const [form, setForm] = useState(() => toFormState(recipe, initialLanguage));
+  const [language, setLanguage] = useState(initialLanguage);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -41,10 +50,33 @@ export function RecipeForm({ recipe, knownTags, onSave, onSaved, onCancel }: {
     setForm((current) => ({ ...current, ...changes }));
     setDirty(true);
   };
-  const bind = (name: TextField) => ({
+  const bind = (name: PlainField) => ({
     value: form[name],
     onChange: (event: { target: { value: string } }) => change({ [name]: event.target.value }),
   });
+  /** Edits a text in the current language, hinting at what it says in another. */
+  const bindTexts = (texts: Texts, onChange: (texts: Texts) => void, placeholder = "") => ({
+    lang: language,
+    value: texts[language] ?? "",
+    placeholder: anyText(texts) || placeholder,
+    onChange: (event: { target: { value: string } }) => onChange({ ...texts, [language]: event.target.value }),
+  });
+  const bindTranslated = (name: TranslatedField, placeholder?: string) =>
+    bindTexts(form[name], (texts) => change({ [name]: texts }), placeholder);
+
+  const written = writtenLanguages(form);
+  const other = written.find((id) => id !== language);
+  function chooseLanguage(next: Language) {
+    setLanguage(next);
+    // Until something is written, the chosen language is the one the recipe will be in.
+    if (written.length === 0) setForm((current) => ({ ...current, language: next }));
+  }
+  function removeCurrentLanguage() {
+    if (!other || !window.confirm(`Remove the ${languageInfo(language).label} text from this recipe?`)) return;
+    setForm(removeLanguage(form, language, other));
+    setDirty(true);
+    setLanguage(other);
+  }
 
   const blocker = useBlocker(() => dirty && !saved.current);
   useEffect(() => {
@@ -110,14 +142,26 @@ export function RecipeForm({ recipe, knownTags, onSave, onSaved, onCancel }: {
           </div>
         )}
 
+        <div className="form-language">
+          <LanguageSwitch value={language} onChange={chooseLanguage} label="Write in" />
+          <p className="muted">
+            {other
+              ? `Untranslated fields show the ${languageInfo(other).label} text in grey. Amounts, times and tags are shared.`
+              : "Switch to add the recipe in another language. Amounts, times and tags are shared."}
+          </p>
+          {other && written.includes(language) && (
+            <button type="button" className="link-button" onClick={removeCurrentLanguage}>Remove {languageInfo(language).label}</button>
+          )}
+        </div>
+
         <Panel title="About">
         <div className="panel-body">
-        <label className="field title-field"><span>Title</span><input required maxLength={200} {...bind("title")} /></label>
-        <label className="field"><span>Description</span><textarea rows={2} {...bind("description")} /></label>
+        <label className="field title-field"><span>Title</span><input maxLength={200} {...bindTranslated("title")} /></label>
+        <label className="field"><span>Description</span><textarea rows={2} {...bindTranslated("description")} /></label>
 
         <div className="field-row">
           <label className="field"><span>Yield</span><input type="number" min="0.1" step="any" placeholder="4" {...bind("servings")} /></label>
-          <label className="field"><span>Yield unit</span><input placeholder="servings" {...bind("servingsUnit")} /></label>
+          <label className="field"><span>Yield unit</span><input {...bindTranslated("servingsUnit", languageInfo(language).servings)} /></label>
           <label className="field"><span>Prep, minutes</span><input type="number" min="0" step="1" {...bind("prepMinutes")} /></label>
           <label className="field"><span>Cook, minutes</span><input type="number" min="0" step="1" {...bind("cookMinutes")} /></label>
         </div>
@@ -131,47 +175,49 @@ export function RecipeForm({ recipe, knownTags, onSave, onSaved, onCancel }: {
         <Panel title="Ingredients">
           <div className="panel-body">
           <RowList<IngredientRow>
+            language={language}
             rows={form.ingredients}
             onChange={(ingredients) => change({ ingredients })}
             itemName="ingredient"
             blank={blankIngredient}
-            parse={(text) => ingredientRows(parseIngredientList(text))}
+            parse={(text) => ingredientRows(parseIngredientList(text), language)}
             pasteHint="One ingredient per line, like “2 cups flour, sifted”. End a line with “:” to start a section."
           >
             {(row, update, { autoFocus, addBelow }) => (
               <div className="ingredient-fields" onKeyDown={enterAdds(addBelow)}>
                 <input aria-label="Amount" placeholder="amount" autoFocus={autoFocus} value={row.quantity} onChange={(e) => update({ quantity: e.target.value })} />
-                <input aria-label="Unit" placeholder="unit" list="known-units" value={row.unit} onChange={(e) => update({ unit: e.target.value })} />
-                <input aria-label="Ingredient" placeholder="ingredient" value={row.name} onChange={(e) => update({ name: e.target.value })} />
-                <input aria-label="Note" placeholder="note" value={row.note} onChange={(e) => update({ note: e.target.value })} />
+                <select aria-label="Unit" value={row.unit} onChange={(e) => update({ unit: e.target.value })}>
+                  <option value="">no unit</option>
+                  <UnitOptions units={RECIPE_UNITS} language={language} />
+                </select>
+                <input aria-label="Ingredient" {...bindTexts(row.name, (name) => update({ name }), "ingredient")} />
+                <input aria-label="Note" {...bindTexts(row.note, (note) => update({ note }), "note")} />
               </div>
             )}
           </RowList>
-          <datalist id="known-units">
-            {[...UNITS.map((unit) => unit.id), ...COUNT_UNITS].map((unit) => <option key={unit} value={unit} />)}
-          </datalist>
         </div>
         </Panel>
 
         <Panel title="Method">
           <div className="panel-body">
           <RowList<StepRow>
+            language={language}
             rows={form.steps}
             onChange={(steps) => change({ steps })}
             itemName="step"
             blank={blankStep}
-            parse={(text) => stepRows(parseStepList(text))}
+            parse={(text) => stepRows(parseStepList(text), language)}
             pasteHint="One step per line. Numbers at the start are removed."
           >
             {(row, update, { autoFocus }) => (
-              <textarea aria-label="Step" rows={2} autoFocus={autoFocus} value={row.text} onChange={(e) => update({ text: e.target.value })} />
+              <textarea aria-label="Step" rows={2} autoFocus={autoFocus} {...bindTexts(row.text, (text) => update({ text }))} />
             )}
           </RowList>
         </div>
         </Panel>
 
         <Panel title="Notes">
-          <div className="panel-body"><textarea aria-label="Notes" rows={4} {...bind("notes")} /></div>
+          <div className="panel-body"><textarea aria-label="Notes" rows={4} {...bindTranslated("notes")} /></div>
         </Panel>
 
         <div className="actions form-actions">

@@ -1,3 +1,7 @@
+import type { Language } from "./language.ts";
+import { fold } from "./text.ts";
+import { UNIT_NAMES } from "./unit-names.ts";
+
 export type UnitKind = "volume" | "mass";
 /** "shared" units (spoons) are used by metric and US cooks alike. */
 export type UnitSystem = "us" | "metric" | "shared";
@@ -13,9 +17,10 @@ export interface Unit {
   aliases: string[];
 }
 
-/** To support a new unit, add a row here. Everything else reads this table. */
+/** To support a new unit, add a row here and its name in other languages in unit-names.ts. */
 export const UNITS = [
   { id: "tsp", kind: "volume", system: "shared", toBase: 4.92892, one: "tsp", many: "tsp", aliases: ["teaspoon", "teaspoons", "tsps"] },
+  { id: "dessertspoon", kind: "volume", system: "shared", toBase: 10, one: "dessertspoon", many: "dessertspoons", aliases: ["dessertspoons", "dsp"] },
   { id: "tbsp", kind: "volume", system: "shared", toBase: 14.78676, one: "tbsp", many: "tbsp", aliases: ["tablespoon", "tablespoons", "tbsps", "tbs", "tb", "tbl"] },
   { id: "fl oz", kind: "volume", system: "us", toBase: 29.57353, one: "fl oz", many: "fl oz", aliases: ["floz", "fluid ounce", "fluid ounces", "fl. oz"] },
   { id: "cup", kind: "volume", system: "us", toBase: 236.58824, one: "cup", many: "cups", aliases: ["cups", "c"] },
@@ -33,24 +38,21 @@ export const UNITS = [
 
 export type UnitId = (typeof UNITS)[number]["id"];
 
-const byName = new Map<string, Unit & { id: UnitId }>();
-for (const unit of UNITS) {
-  for (const name of [unit.id, ...unit.aliases]) byName.set(name, unit);
-}
+const byId = new Map<string, Unit & { id: UnitId }>(UNITS.map((unit) => [unit.id, unit]));
 
-/** Finds a convertible unit by id or alias. Returns null for "clove", "can", etc. */
+/** Finds a convertible unit by id or alias, in any language. Returns null for "clove", "can", etc. */
 export function findUnit(raw: string | null | undefined) {
   if (!raw) return null;
-  const name = raw.trim().replace(/\.$/, "").replace(/\s+/g, " ");
-  // The one case-sensitive cooking convention: T is tablespoon, t is teaspoon.
-  if (name === "T") return byName.get("tbsp")!;
-  if (name === "t") return byName.get("tsp")!;
-  return byName.get(name.toLowerCase()) ?? null;
+  return byId.get(normalizeUnit(raw) ?? "") ?? null;
 }
 
-/** "Tablespoons" -> "tbsp"; units we can't convert are kept as written. */
-export function normalizeUnit(raw: string): string {
-  return findUnit(raw)?.id ?? findCountUnit(raw.trim()) ?? raw.trim().replace(/\s+/g, " ");
+/** "Tablespoons" -> "tbsp", "dentes" -> "clove"; null when it isn't a unit recipes can use. */
+export function normalizeUnit(raw: string): RecipeUnit | null {
+  const name = raw.trim().replace(/\.$/, "");
+  // The one case-sensitive cooking convention: T is tablespoon, t is teaspoon.
+  if (name === "T") return "tbsp";
+  if (name === "t") return "tsp";
+  return unitByName.get(fold(name)) ?? null;
 }
 
 /**
@@ -64,23 +66,37 @@ export function convert(value: number, from: Unit, to: Unit, density?: number | 
   return (from.kind === "volume" ? base * density : base / density) / to.toBase;
 }
 
-/** Units worth recognising in free text although they cannot be converted. */
+/** Units a recipe can use that have no fixed size, so they are never converted. */
 export const COUNT_UNITS = [
-  "pinch", "dash", "handful", "clove", "slice", "piece", "can", "tin", "jar", "packet",
-  "package", "bag", "bunch", "sprig", "stalk", "stick", "head", "sheet", "drop", "knob",
-];
+  "pinch", "dash", "drop", "drizzle", "handful", "knob", "scoop", "clove", "slice", "piece", "fillet",
+  "bunch", "sprig", "stalk", "leaf", "stick", "head", "ear", "sheet", "cube",
+  "glass", "can", "tin", "jar", "bottle", "packet", "sachet", "package", "box", "bag",
+] as const;
 
-const plural = (unit: string) => (/(ch|sh)$/.test(unit) ? `${unit}es` : `${unit}s`);
-const countUnits = new Map(COUNT_UNITS.flatMap((unit) => [[unit, unit], [plural(unit), unit]]));
+export type CountUnit = (typeof COUNT_UNITS)[number];
+export type RecipeUnit = UnitId | CountUnit;
 
-/** "Cloves" -> "clove"; undefined when it isn't a known count unit. */
-export const findCountUnit = (raw: string): string | undefined => countUnits.get(raw.toLowerCase());
+/** Every unit an ingredient may have. The recipe schema accepts nothing else. */
+export const RECIPE_UNITS: readonly RecipeUnit[] = [...UNITS.map((unit) => unit.id), ...COUNT_UNITS];
 
-/** The label to print next to an amount: "1 cup", "2 cups", "3 cloves", "2 sachet". */
-export function unitLabel(raw: string, amount: number): string {
-  const unit = findUnit(raw);
+const plural = (unit: string) =>
+  unit === "leaf" ? "leaves" : /(ch|sh|x|ss)$/.test(unit) ? `${unit}es` : `${unit}s`;
+
+const unitByName = new Map<string, RecipeUnit>();
+const addNames = (id: RecipeUnit, names: readonly string[]) => {
+  // The first unit to claim a name keeps it, so English wins and "lata" is a can, not a tin.
+  for (const name of names.map(fold)) if (!unitByName.has(name)) unitByName.set(name, id);
+};
+for (const unit of UNITS) addNames(unit.id, [unit.id, ...unit.aliases]);
+for (const unit of COUNT_UNITS) addNames(unit, [unit, plural(unit)]);
+for (const names of Object.values(UNIT_NAMES)) for (const id of RECIPE_UNITS) addNames(id, names[id]);
+
+/** The label to print next to an amount: "1 cup", "2 cups", "3 cloves", "3 dentes". */
+export function unitLabel(raw: string, amount: number, language: Language = "en"): string {
+  const id = normalizeUnit(raw);
+  if (!id) return raw;
+  if (language !== "en") return UNIT_NAMES[language][id][amount > 1 ? 1 : 0];
+  const unit = byId.get(id);
   if (unit) return amount > 1 ? unit.many : unit.one;
-  const count = findCountUnit(raw);
-  if (!count) return raw;
-  return amount > 1 ? plural(count) : count;
+  return amount > 1 ? plural(id) : id;
 }

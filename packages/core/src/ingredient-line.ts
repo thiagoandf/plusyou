@@ -1,24 +1,23 @@
 import { readQuantity } from "./quantity.ts";
 import type { Ingredient } from "./recipe.ts";
-import { findCountUnit, findUnit } from "./units.ts";
+import { normalizeUnit, type RecipeUnit } from "./units.ts";
 
-function readUnit(text: string): { unit: string | null; rest: string } {
+function readUnit(text: string): { unit: RecipeUnit | null; rest: string } {
   const words = text.split(/\s+/);
-  for (const count of [2, 1]) {
+  for (const count of [3, 2, 1]) {
     if (words.length < count) continue;
-    const candidate = words.slice(0, count).join(" ");
-    const unit = findUnit(candidate)?.id ?? findCountUnit(candidate);
+    const unit = normalizeUnit(words.slice(0, count).join(" "));
     if (unit) return { unit, rest: words.slice(count).join(" ") };
   }
   return { unit: null, rest: text };
 }
 
-/** Turns "2 cups flour, sifted" into a structured ingredient. Returns null for blank lines. */
+/** Turns "2 cups flour, sifted" or "2 xícaras de farinha, peneirada" into a structured ingredient. Returns null for blank lines. */
 export function parseIngredientLine(line: string, section: string | null = null): Ingredient | null {
   const text = line.replace(/^\s*[-*•]\s+/, "").replace(/\s+/g, " ").trim();
   if (!text) return null;
 
-  const article = /^an?\s+/i.exec(text);
+  const article = /^(?:an?|uma?)\s+/i.exec(text);
   const articleUnit = article ? readUnit(text.slice(article[0].length)) : null;
   const amount = articleUnit?.unit
     ? { quantity: 1, quantityMax: null, rest: text.slice(article![0].length) }
@@ -27,7 +26,7 @@ export function parseIngredientLine(line: string, section: string | null = null)
   // "2-inch piece of ginger": the number describes the item, it isn't an amount.
   const usable = amount && !/^[-–—/]/.test(amount.rest) ? amount : null;
   const { unit, rest } = usable ? readUnit(usable.rest.trim()) : { unit: null, rest: text };
-  const body = usable ? rest.replace(/^of\s+/i, "") : text;
+  const body = usable ? rest.replace(/^(?:of|de|do|da)\s+/i, "") : text;
 
   const comma = body.indexOf(",");
   const name = (comma > 0 ? body.slice(0, comma) : body).trim();

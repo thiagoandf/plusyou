@@ -105,6 +105,20 @@ describe("recipes", () => {
     expect(await titles(`?q=${"long".repeat(40)}`)).toEqual([]);
   });
 
+  it("stores translations, and finds and lists recipes by them", async () => {
+    const created = await call("POST", "/recipes", {
+      language: "pt-BR", title: "Bolo de cenoura", ingredients: [{ quantity: 3, name: "cenouras" }],
+      translations: { en: { title: "Carrot cake", ingredients: [{ name: "carrots" }] } },
+    });
+    expect(created.status).toBe(201);
+    expect((await call("GET", "/recipes/bolo-de-cenoura")).body).toEqual(created.body);
+    expect((await call("PUT", "/recipes/bolo-de-cenoura", created.body)).status).toBe(200);
+    for (const word of ["carrots", "cenouras", "cake", "bolo"]) expect(await titles(`?q=${word}`)).toEqual(["Bolo de cenoura"]);
+    expect((await call("GET", "/recipes")).body.recipes[0]).toMatchObject({
+      language: "pt-BR", translations: { en: { title: "Carrot cake", description: null, servingsUnit: null } },
+    });
+  });
+
   it("serves the schema", async () => {
     expect((await call("GET", "/schema")).body.properties.ingredients.type).toBe("array");
     expect((await call("GET", "")).status).toBe(200);

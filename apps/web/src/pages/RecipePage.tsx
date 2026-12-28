@@ -1,15 +1,25 @@
-import { convertTemperaturesInText, groupBySection, type MeasureSystem, type Recipe, splitTag } from "@plusyou/core";
+import {
+  convertTemperaturesInText,
+  groupBySection,
+  languageInfo,
+  localizeRecipe,
+  type MeasureSystem,
+  type Recipe,
+  recipeLanguages,
+  splitTag,
+} from "@plusyou/core";
 import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, api } from "../api/client.ts";
 import { useCanEdit } from "../api/session.ts";
 import { IngredientList } from "../components/IngredientList.tsx";
+import { LanguageSwitch } from "../components/LanguageSwitch.tsx";
 import { Panel } from "../components/Panel.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { SITE_NAME } from "../config.ts";
 import { formatMinutes, isUrl } from "../lib/format.ts";
-import { useAsync, useWakeLock } from "../lib/hooks.ts";
+import { useAsync, usePreferredLanguage, useWakeLock } from "../lib/hooks.ts";
 import { readStored, writeStored } from "../lib/storage.ts";
 import { NotFound } from "./NotFound.tsx";
 
@@ -43,7 +53,10 @@ function useMeasureSystem() {
   return [system, choose] as const;
 }
 
-function RecipeView({ recipe }: { recipe: Recipe }) {
+function RecipeView({ recipe: stored }: { recipe: Recipe }) {
+  const [preferred, setLanguage] = usePreferredLanguage();
+  const recipe = localizeRecipe(stored, preferred);
+  const languages = recipeLanguages(stored);
   const canEdit = useCanEdit();
   const navigate = useNavigate();
   const [system, setSystem] = useMeasureSystem();
@@ -53,7 +66,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
 
   // Without a stated yield, the same control multiplies the recipe instead.
   const base = recipe.servings ?? 1;
-  const yieldUnit = recipe.servings === null ? "× recipe" : (recipe.servingsUnit ?? "servings");
+  const yieldUnit = recipe.servings === null ? "× recipe" : (recipe.servingsUnit ?? languageInfo(recipe.language).servings);
   const step = recipe.servings === null ? 0.5 : 1;
   const [yieldText, setYieldText] = useState(String(base));
   const wanted = Number(yieldText) > 0 ? Number(yieldText) : base;
@@ -79,10 +92,11 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
   });
   const { prepMinutes, cookMinutes, source } = recipe;
   return (
-    <article className="recipe">
+    <article className="recipe" lang={recipe.language}>
       <title>{`${recipe.title} · ${SITE_NAME}`}</title>
       <header className="recipe-head">
         <div>
+          {languages.length > 1 && <LanguageSwitch value={recipe.language} onChange={setLanguage} available={languages} />}
           <h1>{recipe.title}</h1>
           {recipe.description && <p className="lede">{recipe.description}</p>}
           {(prepMinutes !== null || cookMinutes !== null || source || recipe.tags.length > 0) && (
@@ -153,7 +167,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
             </div>
           </div>
           {recipe.ingredients.length ? (
-            <IngredientList ingredients={recipe.ingredients} factor={wanted / base} system={system} />
+            <IngredientList ingredients={recipe.ingredients} factor={wanted / base} system={system} language={recipe.language} />
           ) : (
             <p className="panel-body muted">No ingredients listed.</p>
           )}

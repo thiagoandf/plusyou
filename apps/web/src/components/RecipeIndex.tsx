@@ -1,4 +1,4 @@
-import { type RecipeSummary, splitTag } from "@plusyou/core";
+import { languageInfo, type RecipeSummary, splitTag } from "@plusyou/core";
 import { Link } from "react-router";
 import { formatMinutes } from "../lib/format.ts";
 
@@ -32,7 +32,7 @@ export function RecipeIndex({ recipes }: { recipes: RecipeSummary[] }) {
       </div>
       <ul>
         {recipes.map((recipe) => (
-          <li key={recipe.slug} className="index-row">
+          <li key={recipe.slug} lang={recipe.language} className="index-row">
             <span className="index-name">
               <Link to={`/recipes/${recipe.slug}`}>{recipe.title}</Link>
               {recipe.description && <small>{recipe.description}</small>}
@@ -40,7 +40,7 @@ export function RecipeIndex({ recipes }: { recipes: RecipeSummary[] }) {
             <span className="index-tags">{recipe.tags.map((tag) => splitTag(tag).name).join(", ")}</span>
             <TimeBar recipe={recipe} longest={longest} />
             <span className="index-yield">
-              {recipe.servings !== null && <>{recipe.servings} <small>{recipe.servingsUnit ?? "servings"}</small></>}
+              {recipe.servings !== null && <>{recipe.servings} <small>{recipe.servingsUnit ?? languageInfo(recipe.language).servings}</small></>}
             </span>
           </li>
         ))}

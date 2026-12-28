@@ -1,0 +1,56 @@
+import type { Language } from "./language.ts";
+import type { RecipeUnit } from "./units.ts";
+
+/** What to print for one and for several, then any other spellings to accept. */
+type Names = readonly [one: string, many: string, ...aliases: string[]];
+
+/** Unit names in languages other than English, whose names are in units.ts. */
+export const UNIT_NAMES: Record<Exclude<Language, "en">, Record<RecipeUnit, Names>> = {
+  "pt-BR": {
+    tsp: ["col. chá", "col. chá", "colher de chá", "colheres de chá", "colher (chá)", "colheres (chá)", "colher (de chá)", "colheres (de chá)", "c. de chá", "c. chá"],
+    dessertspoon: ["col. sobremesa", "col. sobremesa", "colher de sobremesa", "colheres de sobremesa", "colher (sobremesa)", "colheres (sobremesa)", "colher (de sobremesa)", "colheres (de sobremesa)"],
+    tbsp: ["col. sopa", "col. sopa", "colher de sopa", "colheres de sopa", "colher (sopa)", "colheres (sopa)", "colher (de sopa)", "colheres (de sopa)", "c. de sopa", "c. sopa"],
+    "fl oz": ["fl oz", "fl oz", "onça fluida", "onças fluidas"],
+    cup: ["xícara", "xícaras", "xíc", "xícara de chá", "xícaras de chá", "xícara (chá)", "xícaras (chá)", "xícara (de chá)", "xícaras (de chá)"],
+    pint: ["pint", "pints"],
+    quart: ["quart", "quarts"],
+    gallon: ["galão", "galões"],
+    ml: ["ml", "ml", "mililitro", "mililitros"],
+    dl: ["dl", "dl", "decilitro", "decilitros"],
+    l: ["l", "l", "litro", "litros"],
+    g: ["g", "g", "grama", "gramas"],
+    kg: ["kg", "kg", "quilo", "quilos", "quilograma", "quilogramas"],
+    oz: ["oz", "oz", "onça", "onças"],
+    lb: ["lb", "lb", "libra", "libras"],
+    pinch: ["pitada", "pitadas"],
+    dash: ["respingo", "respingos"],
+    drop: ["gota", "gotas"],
+    drizzle: ["fio", "fios"],
+    handful: ["punhado", "punhados"],
+    knob: ["pedacinho", "pedacinhos"],
+    scoop: ["bola", "bolas"],
+    clove: ["dente", "dentes"],
+    slice: ["fatia", "fatias"],
+    piece: ["pedaço", "pedaços"],
+    fillet: ["filé", "filés"],
+    bunch: ["maço", "maços"],
+    sprig: ["ramo", "ramos", "raminho", "raminhos"],
+    stalk: ["talo", "talos"],
+    leaf: ["folha", "folhas"],
+    stick: ["bastão", "bastões"],
+    head: ["cabeça", "cabeças"],
+    ear: ["espiga", "espigas"],
+    sheet: ["lâmina", "lâminas"],
+    cube: ["cubo", "cubos"],
+    glass: ["copo", "copos"],
+    can: ["lata", "latas"],
+    tin: ["lata", "latas"],
+    jar: ["pote", "potes", "vidro", "vidros"],
+    bottle: ["garrafa", "garrafas"],
+    packet: ["pacote", "pacotes"],
+    sachet: ["sachê", "sachês", "envelope", "envelopes"],
+    package: ["embalagem", "embalagens"],
+    box: ["caixa", "caixas", "caixinha", "caixinhas"],
+    bag: ["saco", "sacos"],
+  },
+};

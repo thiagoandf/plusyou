@@ -1,4 +1,4 @@
-import { fold, type Recipe, type RecipeSummary, type TagCount } from "@plusyou/core";
+import { fold, type Language, type Recipe, type RecipeSummary, type TagCount } from "@plusyou/core";
 import type { RecipeFilter, RecipeStore } from "./types.ts";
 
 interface SummaryRow {
@@ -13,6 +13,8 @@ interface SummaryRow {
   cook_minutes: number | null;
   created_at: string;
   updated_at: string;
+  language: Language;
+  translations: string;
   tags: string;
 }
 
@@ -24,14 +26,15 @@ interface RecipeRow extends SummaryRow {
 
 const SUMMARY_COLUMNS = `
   slug, title, description, image_url, source, servings, servings_unit,
-  prep_minutes, cook_minutes, created_at, updated_at,
+  prep_minutes, cook_minutes, created_at, updated_at, language, translations,
   (SELECT json_group_array(tag) FROM (SELECT tag FROM recipe_tags WHERE recipe_slug = slug ORDER BY tag)) AS tags`;
 const ALL_COLUMNS = `${SUMMARY_COLUMNS}, ingredients, steps, notes`;
 
 const INSERT = `
   INSERT INTO recipes (slug, title, description, image_url, source, servings, servings_unit,
-    prep_minutes, cook_minutes, ingredients, steps, notes, search_text, created_at, updated_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+    prep_minutes, cook_minutes, ingredients, steps, notes, search_text, created_at, updated_at,
+    language, translations)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
 const UPSERT = `${INSERT}
   ON CONFLICT (slug) DO UPDATE SET
@@ -39,7 +42,10 @@ const UPSERT = `${INSERT}
     source = excluded.source, servings = excluded.servings, servings_unit = excluded.servings_unit,
     prep_minutes = excluded.prep_minutes, cook_minutes = excluded.cook_minutes,
     ingredients = excluded.ingredients, steps = excluded.steps, notes = excluded.notes,
-    search_text = excluded.search_text, updated_at = excluded.updated_at`;
+    search_text = excluded.search_text, updated_at = excluded.updated_at,
+    language = excluded.language, translations = excluded.translations`;
+
+const readTranslations = (row: SummaryRow): Recipe["translations"] => JSON.parse(row.translations);
 
 const toSummary = (row: SummaryRow): RecipeSummary => ({
   slug: row.slug,
@@ -54,6 +60,13 @@ const toSummary = (row: SummaryRow): RecipeSummary => ({
   tags: JSON.parse(row.tags),
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+  language: row.language,
+  translations: Object.fromEntries(
+    Object.entries(readTranslations(row)).map(([language, { title, description, servingsUnit }]) => [
+      language,
+      { title, description, servingsUnit },
+    ]),
+  ),
 });
 
 const toRecipe = (row: RecipeRow): Recipe => ({
@@ -61,17 +74,20 @@ const toRecipe = (row: RecipeRow): Recipe => ({
   ingredients: JSON.parse(row.ingredients),
   steps: JSON.parse(row.steps),
   notes: row.notes,
+  translations: readTranslations(row),
 });
 
 const searchText = (recipe: Recipe) =>
   fold(
     [
-      recipe.title,
-      recipe.description,
       recipe.source,
-      recipe.notes,
       ...recipe.tags,
-      ...recipe.ingredients.map((ingredient) => ingredient.name),
+      ...[recipe, ...Object.values(recipe.translations)].flatMap((text) => [
+        text.title,
+        text.description,
+        text.notes,
+        ...text.ingredients.map((ingredient) => ingredient.name),
+      ]),
     ].join(" \n "),
   );
 
@@ -153,6 +169,7 @@ export class D1RecipeStore implements RecipeStore {
         recipe.servings, recipe.servingsUnit, recipe.prepMinutes, recipe.cookMinutes,
         JSON.stringify(recipe.ingredients), JSON.stringify(recipe.steps), recipe.notes,
         searchText(recipe), recipe.createdAt, recipe.updatedAt,
+        recipe.language, JSON.stringify(recipe.translations),
       ),
       this.db.prepare("DELETE FROM recipe_tags WHERE recipe_slug = ?").bind(recipe.slug),
       this.db

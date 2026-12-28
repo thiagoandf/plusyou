@@ -1,4 +1,5 @@
 import {
+  COUNT_UNITS,
   MAX_SLUG_LENGTH,
   normalizeTag,
   type RecipeData,
@@ -44,7 +45,7 @@ export function createApp({ store, authorize }: Services) {
       auth: "Reading is public. Writing needs an 'Authorization: Bearer <token>' header.",
       endpoints: {
         "GET /api/schema": "JSON Schema of the recipe body used by POST and PUT",
-        "GET /api/units": "Units that can be converted, with accepted aliases",
+        "GET /api/units": "The only units ingredients may use, with accepted aliases",
         "GET /api/tags": "Tags in use, with counts",
         "GET /api/recipes?q=&tag=&tag=": "Recipe summaries; words and tags must all match",
         "GET /api/recipes/:slug": "One full recipe",
@@ -57,7 +58,7 @@ export function createApp({ store, authorize }: Services) {
     }),
   );
   app.get("/schema", (c) => c.json(recipeJsonSchema()));
-  app.get("/units", (c) => c.json({ units: UNITS }));
+  app.get("/units", (c) => c.json({ units: UNITS, countUnits: COUNT_UNITS }));
   app.get("/session", editor, (c) => c.body(null, 204));
   app.get("/tags", async (c) => c.json({ tags: await store.listTags() }));
   app.get("/export", async (c) => c.json({ recipes: await store.exportAll() }));

@@ -70,6 +70,8 @@ input[type="checkbox"]:checked::before { content: ""; width: 0.3rem; height: 0.5
 .segmented button:hover { color: var(--foreground); }
 .segmented button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
 
+.language-switch button { padding-inline: 0.9rem; }
+
 .stepper { display: flex; align-items: center; }
 .stepper button:not(.link-button) { display: grid; place-items: center; width: var(--control); height: var(--control); padding: 0; border: 1px solid var(--input); background: none; }
 .stepper button:not(.link-button):hover:not(:disabled) { background: var(--raised); }
@@ -82,7 +84,12 @@ input[type="checkbox"]:checked::before { content: ""; width: 0.3rem; height: 0.5
 .amount-picker { position: relative; display: inline-block; }
 button.amount { padding: 0; border: 0; background: none; text-decoration: underline dotted var(--ring); text-underline-offset: 0.3em; }
 button.amount:hover, button.amount[aria-expanded="true"] { text-decoration: underline solid var(--foreground); }
-.amount-options { position: absolute; z-index: 5; top: calc(100% + 0.4rem); left: 0; display: grid; min-width: 9rem; border: 1px solid var(--ring); background: var(--background); }
-.amount-options button { min-height: var(--control); padding: 0 0.75rem; border: 0; background: none; text-align: left; white-space: nowrap; }
-.amount-options button:hover { background: var(--raised); }
-.amount-options button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+.amount-popup { position: absolute; z-index: 5; top: calc(100% + 0.4rem); left: 0; display: grid; grid-template-columns: 1fr 1fr; width: min(18rem, 100vw - 5rem); border: 1px solid var(--ring); background: var(--background); }
+.amount-popup.above { top: auto; bottom: calc(100% + 0.4rem); }
+.amount-popup button { min-height: var(--control); padding: 0 0.75rem; border: 0; background: none; text-align: left; }
+.amount-popup button:hover { background: var(--raised); }
+.amount-popup button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+.amount-popup label, .amount-popup p { grid-column: 1 / -1; }
+.amount-popup label { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; border-top: 1px solid var(--border); color: var(--muted); }
+.amount-popup select { color: var(--foreground); }
+.amount-popup p { padding: 0 0.75rem 0.6rem; font-size: 0.75rem; }
