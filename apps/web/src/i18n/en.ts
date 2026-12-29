@@ -16,6 +16,8 @@ export const en = {
     language: "Site language",
     recipeLanguage: "Recipes in",
     converter: "Converter",
+    lightMode: "Switch to light mode",
+    darkMode: "Switch to dark mode",
     addRecipe: "Add recipe",
     signIn: "Sign in",
     signOut: "Sign out",

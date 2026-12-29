@@ -18,6 +18,24 @@
   color-scheme: dark;
 }
 
+/* The same greys turned round. Amber and red are darker, to stay readable on white. */
+:root[data-theme="light"] {
+  --background: oklch(0.985 0 0);
+  --panel: oklch(1 0 0);
+  --raised: oklch(0.955 0 0);
+  --foreground: oklch(0.205 0 0);
+  --muted: oklch(0.49 0 0);
+  --primary: oklch(0.269 0 0);
+  --on-primary: oklch(0.985 0 0);
+  --border: oklch(0 0 0 / 13%);
+  --input: oklch(0 0 0 / 24%);
+  --ring: oklch(0.556 0 0);
+  --cook: oklch(0.64 0.13 70);
+  --prep: oklch(0.7 0 0);
+  --danger: oklch(0.52 0.2 27);
+  color-scheme: light;
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 
 body {

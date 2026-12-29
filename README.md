@@ -23,7 +23,7 @@ Where to make common changes:
 - **The name of a tag in Portuguese:** `tagNames` in `apps/web/src/i18n/pt-BR.ts`. Tags are stored in English.
 - **Security headers:** `apps/web/public/_headers`. A script or service from another address has to be allowed there.
 - **Icon:** `apps/web/public/favicon.svg`, and the PNG versions of it in `apps/web/public/icons`.
-- **Name and colours:** `apps/web/src/config.ts` and the variables at the top of `apps/web/src/styles/base.css`.
+- **Name and colours:** `apps/web/src/config.ts` and the variables at the top of `apps/web/src/styles/base.css`, once for dark and once for light. The background is repeated in `src/lib/theme.ts` and `public/theme.js`.
 - **A new recipe field:** `packages/core/src/recipe.ts`, a new file in `apps/api/migrations`, `apps/api/src/storage/d1.ts`, then the form and recipe page.
 
 The API and website deploy as one Worker, so there is a single deploy and no CORS. They only meet over HTTP, so they can be split later.

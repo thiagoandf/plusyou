@@ -17,6 +17,8 @@ export const ptBR: Messages = {
     language: "Idioma do site",
     recipeLanguage: "Receitas em",
     converter: "Conversor",
+    lightMode: "Mudar para o modo claro",
+    darkMode: "Mudar para o modo escuro",
     addRecipe: "Nova receita",
     signIn: "Entrar",
     signOut: "Sair",

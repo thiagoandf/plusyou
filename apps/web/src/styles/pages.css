@@ -140,7 +140,7 @@
 }
 
 @media print {
-  :root { --background: #fff; --panel: #fff; --raised: #fff; --foreground: #000; --muted: #444; --border: #bbb; color-scheme: light; }
+  :root, :root[data-theme] { --background: #fff; --panel: #fff; --raised: #fff; --foreground: #000; --muted: #444; --border: #bbb; color-scheme: light; }
   .site-header, .site-footer, .history, .untick, .converter, .recipe-actions, .language-switch, .measure-controls, .amount-popup { display: none; }
   main { padding: 0; }
   .recipe-body { grid-template-columns: 17rem 1fr; }

@@ -1,4 +1,4 @@
-import { PlusIcon } from "@phosphor-icons/react";
+import { MoonIcon, PlusIcon, SunIcon } from "@phosphor-icons/react";
 import { canManageUsers } from "@plusyou/core";
 import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, ScrollRestoration, useLocation } from "react-router";
@@ -8,6 +8,7 @@ import { SITE_NAME } from "../config.ts";
 import { setLanguage, useLanguage, useMessages } from "../i18n/index.ts";
 import { hasUpdate } from "../lib/pwa.ts";
 import { actorName } from "./EventList.tsx";
+import { setTheme, useTheme } from "../lib/theme.ts";
 import { Converter } from "./Converter.tsx";
 import { LanguageSwitch } from "./LanguageSwitch.tsx";
 import { SignInDialog } from "./SignInDialog.tsx";
@@ -28,6 +29,7 @@ export function Layout() {
   const m = messages.layout;
   const language = useLanguage();
   const user = useUser();
+  const theme = useTheme();
   const usingSavedCopy = useUsingSavedCopy();
   const [converterOpen, setConverterOpen] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
@@ -37,7 +39,7 @@ export function Layout() {
     <>
       <header className="site-header">
         <div>
-          <Link to="/" className="brand">
+          <Link to="/" className="brand" aria-label={SITE_NAME}>
             <img src="/favicon.svg" alt="" />
             <strong>{SITE_NAME}</strong>
           </Link>
@@ -53,6 +55,15 @@ export function Layout() {
             ) : (
               <button type="button" className="link-button" onClick={() => setSigningIn(true)}>{m.signIn}</button>
             )}
+            <button
+              type="button"
+              className="icon-button theme-toggle"
+              aria-label={theme === "dark" ? m.lightMode : m.darkMode}
+              title={theme === "dark" ? m.lightMode : m.darkMode}
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            >
+              {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+            </button>
             <LanguageSwitch value={language} onChange={setLanguage} label={m.language} short />
           </nav>
         </div>
