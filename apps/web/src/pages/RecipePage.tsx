@@ -1,4 +1,5 @@
 import {
+  canChangeRecipe,
   convertTemperaturesInText,
   groupBySection,
   languageInfo,
@@ -10,7 +11,8 @@ import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, api } from "../api/client.ts";
-import { useCanEdit } from "../api/session.ts";
+import { useUser } from "../api/session.ts";
+import { HistoryPanel } from "../components/HistoryPanel.tsx";
 import { IngredientList } from "../components/IngredientList.tsx";
 import { Panel } from "../components/Panel.tsx";
 import { Problem } from "../components/Problem.tsx";
@@ -31,10 +33,29 @@ export function RecipePage() {
 function LoadedRecipe({ slug }: { slug: string }) {
   const m = useMessages();
   const { data, error, retry } = useAsync((signal) => api.getRecipe(slug, signal), [slug]);
-  if (error instanceof ApiError && error.status === 404) return <NotFound />;
+  const user = useUser();
+  // The history is an extra: if it can't be loaded, the recipe shows without it.
+  const history = useAsync(async (signal) => (user ? api.getHistory(slug, signal) : null), [slug, user]);
+  const historyPanel = user && history.data && (
+    <HistoryPanel
+      slug={slug}
+      history={history.data}
+      onRestored={() => {
+        retry();
+        history.retry();
+      }}
+    />
+  );
+  // A deleted recipe still has a history, from which it can be brought back.
+  if (error instanceof ApiError && error.status === 404) return <div className="stack"><NotFound />{historyPanel}</div>;
   if (error) return <Problem error={error} onRetry={retry} />;
   if (!data) return <p className="muted">{m.loadingRecipe}</p>;
-  return <RecipeView recipe={data} />;
+  return (
+    <>
+      <RecipeView recipe={data} canChange={user !== null && (history.data?.canChange ?? canChangeRecipe(user, null))} />
+      {historyPanel}
+    </>
+  );
 }
 
 const SYSTEMS = [
@@ -54,10 +75,9 @@ function useMeasureSystem() {
   return [system, choose] as const;
 }
 
-function RecipeView({ recipe: stored }: { recipe: Recipe }) {
+function RecipeView({ recipe: stored, canChange }: { recipe: Recipe; canChange: boolean }) {
   const m = useMessages();
   const recipe = localizeRecipe(stored, useLanguage());
-  const canEdit = useCanEdit();
   const navigate = useNavigate();
   const [system, setSystem] = useMeasureSystem();
   const [keepAwake, setKeepAwake] = useState(false);
@@ -120,7 +140,7 @@ function RecipeView({ recipe: stored }: { recipe: Recipe }) {
             </dl>
           )}
           <div className="recipe-actions">
-            {canEdit && (
+            {canChange && (
               <>
                 <Link to={`/recipes/${recipe.slug}/edit`} className="link-button">{m.recipe.edit}</Link>
                 <button type="button" className="link-button" onClick={remove}>{m.recipe.delete}</button>

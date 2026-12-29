@@ -222,12 +222,15 @@ export function toRecipeInput(form: FormState): RecipeInput {
 }
 
 const PART_NAMES: Record<string, (m: Messages) => string> = {
+  language: (m) => m.form.originalLanguage, ingredients: (m) => m.ingredients, steps: (m) => m.method,
   title: (m) => m.form.title, description: (m) => m.form.description, imageUrl: (m) => m.form.photoLink,
   source: (m) => m.form.source, servings: (m) => m.form.yield, servingsUnit: (m) => m.form.yieldUnit,
   prepMinutes: (m) => m.form.prepMinutes, cookMinutes: (m) => m.form.cookMinutes, tags: (m) => m.tags,
   notes: (m) => m.notes, quantity: (m) => m.form.amount, unit: (m) => m.form.unit, name: (m) => m.form.ingredient,
   note: (m) => m.form.note, text: (m) => m.form.text, section: (m) => m.rows.sectionHeading,
 };
+
+export const fieldName = (field: string, m: Messages) => PART_NAMES[field]?.(m) ?? field;
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -241,5 +244,5 @@ export function describePath(path: string, m: Messages): string {
     const row = capitalize(m.rows[field === "steps" ? "step" : "ingredient"].numbered(Number(index) + 1));
     return part ? `${row}, ${(PART_NAMES[part]?.(m) ?? part).toLowerCase()}` : row;
   }
-  return PART_NAMES[field]?.(m) ?? field;
+  return fieldName(field, m);
 }

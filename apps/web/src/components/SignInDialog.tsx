@@ -1,6 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { ApiError, api } from "../api/client.ts";
-import { setToken } from "../api/session.ts";
+import { ApiError, signIn } from "../api/client.ts";
 import { errorText } from "../i18n/errors.ts";
 import { useMessages } from "../i18n/index.ts";
 
@@ -22,8 +21,7 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
     setChecking(true);
     setError(null);
     try {
-      await api.checkToken(value.trim());
-      setToken(value.trim());
+      await signIn(value.trim());
       onClose();
     } catch (problem) {
       const wrong = problem instanceof ApiError && problem.status === 401;

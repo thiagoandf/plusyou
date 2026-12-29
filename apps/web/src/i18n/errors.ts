@@ -1,11 +1,14 @@
 import { ApiError } from "../api/client.ts";
 import type { Messages } from "./index.ts";
 
-/** Explains a failed request to the reader. */
-export function errorText(error: unknown, m: Messages): string {
-  switch (error instanceof ApiError ? error.status : null) {
+/** Explains a failed request to the reader. `special` replaces the text for some statuses. */
+export function errorText(error: unknown, m: Messages, special: Record<number, string> = {}): string {
+  const status = error instanceof ApiError ? error.status : null;
+  if (status !== null && special[status]) return special[status];
+  switch (status) {
     case 0: return m.errors.offline;
     case 401: return m.errors.signedOut;
+    case 403: return m.errors.notAllowed;
     case 404: return m.errors.notFound;
     case 409: return m.errors.sameTitle;
     case 413: return m.errors.tooLarge;

@@ -14,6 +14,8 @@ Base URL: `https://<your-subdomain>/api`. Reading needs no token. Writing needs 
 | `PUT /recipes/:slug` | Create or fully replace. **Use this for imports.** |
 | `POST /recipes` | Create with a slug made from the title. Repeating it creates a duplicate. |
 | `DELETE /recipes/:slug` | Delete |
+| `GET /recipes/:slug/history` | Who changed it and how; needs the token |
+| `POST /recipes/:slug/restore` | Bring back the version from before `{"event": <id>}` in the history |
 
 ## Example
 
@@ -85,5 +87,6 @@ curl -X PUT "$BASE/recipes/grandmas-carrot-cake" \
 Errors look like `{ "error": { "message": "...", "issues": [{ "path": "ingredients.0.quantity", "message": "..." }] } }`.
 
 - `401`: missing or wrong token
+- `403`: the account may not change this recipe
 - `422`: a field is invalid; `issues` says which. Unknown fields are rejected, so typos don't lose data.
 - `400`: malformed JSON or slug

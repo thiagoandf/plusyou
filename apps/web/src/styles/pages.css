@@ -77,7 +77,38 @@
 .error-box p { color: var(--danger); font-weight: 500; }
 .form-actions { position: sticky; bottom: 0; padding: 0.75rem 0; background: var(--background); }
 
+/* History, people and activity */
+.history { margin-top: 1rem; }
+.admin { display: grid; gap: 1rem; max-width: 54rem; margin: 0 auto; }
+.admin h1 { font-size: 1.25rem; }
+.events li { display: grid; gap: 0.1rem 1rem; padding: 0.6rem 0.75rem; }
+.events li + li, .person { border-top: 1px solid var(--border); }
+.events time { color: var(--muted); font-size: 0.75rem; }
+.events p { overflow-wrap: anywhere; }
+.events summary { width: fit-content; padding: 0.35rem 0; color: var(--muted); font-size: 0.8125rem; cursor: pointer; }
+.events summary:hover { color: var(--foreground); }
+.link-button.more { padding: 0 0.75rem; }
+.changes { display: grid; gap: 0.75rem; padding: 0.25rem 0 0.5rem; }
+.changes dd { display: grid; gap: 0.15rem; font-size: 0.8125rem; }
+.changes :is(del, ins) { padding-left: 1.25rem; text-decoration: none; text-indent: -1.25rem; white-space: pre-line; overflow-wrap: anywhere; }
+.changes del { color: var(--muted); }
+.changes del::before { content: "−  "; }
+.changes ins::before { content: "+  "; color: var(--cook); }
+.add-person { border-bottom: 1px solid var(--border); }
+.person { display: grid; gap: 0.35rem 1rem; padding: 0.6rem 0.75rem; }
+.person:first-child { border-top: 0; }
+.person strong { overflow-wrap: anywhere; }
+.person small { display: block; }
+.person.no-access strong { color: var(--muted); }
+.new-code { display: grid; gap: 0.5rem; padding: 0.75rem; border-bottom: 1px solid var(--border); background: var(--raised); }
+.new-code code { font: inherit; font-size: 1.125rem; font-weight: 600; user-select: all; overflow-wrap: anywhere; }
+
 @media (min-width: 44rem) {
+  .events li { grid-template-columns: 13rem 1fr; align-items: baseline; }
+  .add-person { grid-template-columns: 1fr 11rem auto; align-items: end; }
+  .add-person p { grid-column: 1 / -1; }
+  .person { grid-template-columns: 1fr 10rem 22rem; align-items: center; }
+
   .row { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
   .ingredient-fields { grid-template-columns: 5.5rem 6.5rem 2fr 1.5fr; }
   .ingredient-fields input:nth-child(n + 3) { grid-column: auto; }
@@ -100,7 +131,7 @@
 
 @media print {
   :root { --background: #fff; --panel: #fff; --raised: #fff; --foreground: #000; --muted: #444; --border: #bbb; color-scheme: light; }
-  .site-header, .converter, .recipe-actions, .language-switch, .measure-controls, .amount-popup { display: none; }
+  .site-header, .site-footer, .history, .converter, .recipe-actions, .language-switch, .measure-controls, .amount-popup { display: none; }
   main { padding: 0; }
   .recipe-body { grid-template-columns: 17rem 1fr; }
   .ingredients-panel.pinned { position: static; }

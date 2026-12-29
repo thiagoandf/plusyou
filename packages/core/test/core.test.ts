@@ -16,6 +16,7 @@ import {
   parseIngredientList,
   parseQuantity,
   parseStepList,
+  recipeChanges,
   recipeInput,
   recipeJsonSchema,
   recipeLanguages,
@@ -261,5 +262,40 @@ describe("searching recipes in memory", () => {
 
   it("counts tags", () => {
     expect(countTags(recipes)).toEqual([{ tag: "meal:dessert", count: 1 }, { tag: "vegetarian", count: 2 }]);
+  });
+});
+
+describe("comparing versions of a recipe", () => {
+  const make = (input: object) => ({ ...recipeInput.parse(input), slug: "x", createdAt: "", updatedAt: "" });
+  const base = {
+    language: "pt-BR", title: "Bolo", cookMinutes: 40,
+    ingredients: [{ quantity: 2, unit: "cup", name: "leite", note: "morno" }, { quantity: 3, name: "ovos", section: "Massa" }],
+    steps: [{ text: "Misture" }, { text: "Asse" }],
+    translations: { en: { title: "Cake", ingredients: [{ name: "milk" }, { name: "eggs" }], steps: [{ text: "Mix" }, { text: "Bake" }] } },
+  };
+
+  it("finds nothing between equal versions", () => {
+    expect(recipeChanges(make(base), make(base))).toEqual([]);
+  });
+
+  it("lists lines taken out and put in, per language", () => {
+    const next = structuredClone(base);
+    next.cookMinutes = 45;
+    next.ingredients[0]!.quantity = 2.5;
+    next.translations.en.title = "Big cake";
+    expect(recipeChanges(make(base), make(next))).toEqual([
+      { field: "cookMinutes", removed: ["40"], added: ["45"] },
+      { field: "title", language: "en", removed: ["Cake"], added: ["Big cake"] },
+      { field: "ingredients", language: "pt-BR", removed: ["2 xícaras leite, morno"], added: ["2 1/2 xícaras leite, morno"] },
+    ]);
+  });
+
+  it("notices a new order and a removed language", () => {
+    expect(recipeChanges(make(base), make({ ...base, steps: [...base.steps].reverse(), translations: {} }))).toEqual([
+      { field: "title", language: "en", removed: ["Cake"], added: [] },
+      { field: "ingredients", language: "en", removed: ["milk", "eggs"], added: [] },
+      { field: "steps", language: "en", removed: ["Mix", "Bake"], added: [] },
+      { field: "steps", language: "pt-BR", removed: [], added: [] },
+    ]);
   });
 });

@@ -1,7 +1,20 @@
-import { countTags, filterRecipes, type Recipe, type RecipeInput, type RecipeSummary, type TagCount } from "@plusyou/core";
+import {
+  countTags,
+  type EventKind,
+  filterRecipes,
+  type LogEvent,
+  type Recipe,
+  type RecipeHistory,
+  type RecipeInput,
+  type RecipeSummary,
+  type Role,
+  type SessionUser,
+  type TagCount,
+  type UserAccount,
+} from "@plusyou/core";
 import { API_BASE } from "../config.ts";
 import { readSavedCopy, setUsingSavedCopy, writeSavedCopy } from "./saved-copy.ts";
-import { getToken } from "./session.ts";
+import { getToken, setSession } from "./session.ts";
 
 export class ApiError extends Error {
   constructor(
@@ -104,5 +117,43 @@ export const api = {
   replaceRecipe: (slug: string, recipe: RecipeInput) =>
     write<Recipe>(recipePath(slug), { method: "PUT", body: recipe }),
   deleteRecipe: (slug: string) => write<void>(recipePath(slug), { method: "DELETE" }),
-  checkToken: (token: string) => request<void>("/session", { token }),
+  /** Null for a recipe that never existed. */
+  getHistory: (slug: string, signal?: AbortSignal) =>
+    request<RecipeHistory>(`${recipePath(slug)}/history`, { signal }).catch((error) => {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }),
+  /** Brings back the version from before an event in the recipe's history. */
+  restoreRecipe: (slug: string, event: number) =>
+    write<Recipe>(`${recipePath(slug)}/restore`, { method: "POST", body: { event } }),
+
+  listUsers: (signal?: AbortSignal) => request<{ users: UserAccount[] }>("/users", { signal }).then((r) => r.users),
+  createUser: (user: { name: string; role: Role }) =>
+    request<{ user: SessionUser; code: string }>("/users", { method: "POST", body: user }),
+  updateUser: (id: string, changes: { name?: string; role?: Role }) =>
+    request<{ user: SessionUser }>(`/users/${id}`, { method: "PATCH", body: changes }),
+  newUserCode: (id: string) => request<{ code: string }>(`/users/${id}/code`, { method: "POST" }),
+  revokeUser: (id: string) => request<void>(`/users/${id}/code`, { method: "DELETE" }),
+  listEvents({ actor, kind, before }: { actor: string; kind: EventKind | ""; before?: number }, signal?: AbortSignal) {
+    const params = new URLSearchParams({ ...(actor && { actor }), ...(kind && { kind }), ...(before && { before: String(before) }) });
+    return request<{ events: LogEvent[]; more: boolean }>(`/events?${params}`, { signal });
+  },
 };
+
+/** Signs in with a code, or throws if it isn't right. */
+export async function signIn(token: string) {
+  const { user } = await request<{ user: SessionUser }>("/session", { method: "POST", token });
+  setSession({ token, user });
+}
+
+/** Picks up a changed name or role, and signs out when the code no longer works. */
+export async function refreshSession() {
+  const token = getToken();
+  if (token === null) return;
+  try {
+    const { user } = await request<{ user: SessionUser }>("/session", { token });
+    if (getToken() === token) setSession({ token, user });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401 && getToken() === token) setSession(null);
+  }
+}

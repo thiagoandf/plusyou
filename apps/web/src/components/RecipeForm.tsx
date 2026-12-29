@@ -2,7 +2,7 @@ import { type Language, languageInfo, parseIngredientList, parseStepList, RECIPE
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useBlocker } from "react-router";
 import { ApiError } from "../api/client.ts";
-import { setToken } from "../api/session.ts";
+import { setSession } from "../api/session.ts";
 import { errorText, explainIssue } from "../i18n/errors.ts";
 import { useMessages } from "../i18n/index.ts";
 import {
@@ -116,7 +116,7 @@ export function RecipeForm({ recipe, initialLanguage, knownTags, onSave, onSaved
     } catch (error) {
       setSaving(false);
       if (error instanceof ApiError && error.status === 401) {
-        setToken(null);
+        setSession(null);
         setSigningIn(true);
         setErrors([m.form.signedOut]);
       } else {

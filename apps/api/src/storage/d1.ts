@@ -7,7 +7,8 @@ import {
   searchWords,
   type TagCount,
 } from "@plusyou/core";
-import type { RecipeStore } from "./types.ts";
+import { insertEvent } from "./d1-events.ts";
+import type { NewEvent, RecipeStore, StoredRecipe } from "./types.ts";
 
 interface SummaryRow {
   slug: string;
@@ -30,19 +31,20 @@ interface RecipeRow extends SummaryRow {
   ingredients: string;
   steps: string;
   notes: string | null;
+  created_by: string | null;
 }
 
 const SUMMARY_COLUMNS = `
   slug, title, description, image_url, source, servings, servings_unit,
   prep_minutes, cook_minutes, created_at, updated_at, language, translations,
   (SELECT json_group_array(tag) FROM (SELECT tag FROM recipe_tags WHERE recipe_slug = slug ORDER BY tag)) AS tags`;
-const ALL_COLUMNS = `${SUMMARY_COLUMNS}, ingredients, steps, notes`;
+const ALL_COLUMNS = `${SUMMARY_COLUMNS}, ingredients, steps, notes, created_by`;
 
 const INSERT = `
   INSERT INTO recipes (slug, title, description, image_url, source, servings, servings_unit,
     prep_minutes, cook_minutes, ingredients, steps, notes, search_text, created_at, updated_at,
-    language, translations)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+    language, translations, created_by)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
 const UPSERT = `${INSERT}
   ON CONFLICT (slug) DO UPDATE SET
@@ -111,17 +113,17 @@ export class D1RecipeStore implements RecipeStore {
     return results.map(toSummary);
   }
 
-  async get(slug: string): Promise<Recipe | null> {
+  async get(slug: string): Promise<StoredRecipe | null> {
     const row = await this.db
       .prepare(`SELECT ${ALL_COLUMNS} FROM recipes WHERE slug = ?`)
       .bind(slug)
       .first<RecipeRow>();
-    return row && toRecipe(row);
+    return row && { recipe: toRecipe(row), createdBy: row.created_by };
   }
 
-  async insert(recipe: Recipe): Promise<boolean> {
+  async insert(stored: StoredRecipe, event: NewEvent): Promise<boolean> {
     try {
-      await this.write(INSERT, recipe);
+      await this.write(INSERT, stored, event);
       return true;
     } catch (error) {
       if (String(error).includes("UNIQUE constraint failed: recipes.slug")) return false;
@@ -129,16 +131,16 @@ export class D1RecipeStore implements RecipeStore {
     }
   }
 
-  async save(recipe: Recipe): Promise<void> {
-    await this.write(UPSERT, recipe);
+  async save(stored: StoredRecipe, event: NewEvent | null): Promise<void> {
+    await this.write(UPSERT, stored, event);
   }
 
-  async delete(slug: string): Promise<boolean> {
-    const [, removed] = await this.db.batch([
+  async delete(slug: string, event: NewEvent): Promise<void> {
+    await this.db.batch([
       this.db.prepare("DELETE FROM recipe_tags WHERE recipe_slug = ?").bind(slug),
-      this.db.prepare("DELETE FROM recipes WHERE slug = ? RETURNING slug").bind(slug),
+      this.db.prepare("DELETE FROM recipes WHERE slug = ?").bind(slug),
+      insertEvent(this.db, event),
     ]);
-    return removed!.results.length > 0;
   }
 
   async listTags(): Promise<TagCount[]> {
@@ -155,20 +157,21 @@ export class D1RecipeStore implements RecipeStore {
     return results.map(toRecipe);
   }
 
-  /** D1 runs a batch as one transaction, so a recipe and its tags change together. */
-  private async write(sql: string, recipe: Recipe): Promise<void> {
+  /** D1 runs a batch as one transaction, so a recipe, its tags and the log change together. */
+  private async write(sql: string, { recipe, createdBy }: StoredRecipe, event: NewEvent | null): Promise<void> {
     await this.db.batch([
       this.db.prepare(sql).bind(
         recipe.slug, recipe.title, recipe.description, recipe.imageUrl, recipe.source,
         recipe.servings, recipe.servingsUnit, recipe.prepMinutes, recipe.cookMinutes,
         JSON.stringify(recipe.ingredients), JSON.stringify(recipe.steps), recipe.notes,
         searchText(recipe), recipe.createdAt, recipe.updatedAt,
-        recipe.language, JSON.stringify(recipe.translations),
+        recipe.language, JSON.stringify(recipe.translations), createdBy,
       ),
       this.db.prepare("DELETE FROM recipe_tags WHERE recipe_slug = ?").bind(recipe.slug),
       this.db
         .prepare("INSERT INTO recipe_tags (recipe_slug, tag) SELECT ?, value FROM json_each(?)")
         .bind(recipe.slug, JSON.stringify(recipe.tags)),
+      ...(event ? [insertEvent(this.db, event)] : []),
     ]);
   }
 }

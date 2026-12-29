@@ -1,7 +1,7 @@
 import { localizeSummary } from "@plusyou/core";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client.ts";
-import { useCanEdit } from "../api/session.ts";
+import { useUser } from "../api/session.ts";
 import { Panel } from "../components/Panel.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { RecipeIndex } from "../components/RecipeIndex.tsx";
@@ -11,7 +11,7 @@ import { useLanguage, useMessages } from "../i18n/index.ts";
 import { useAsync, useDebounced } from "../lib/hooks.ts";
 
 export function HomePage() {
-  const canEdit = useCanEdit();
+  const user = useUser();
   const language = useLanguage();
   const m = useMessages();
   // Filters live in the URL, so a filtered list can be bookmarked and Back works.
@@ -71,7 +71,7 @@ export function HomePage() {
             ) : (
               <>
                 <p>{m.home.empty}</p>
-                {canEdit ? <Link to="/new" className="button">{m.home.addFirst}</Link> : <p className="muted">{m.home.signInToAdd}</p>}
+                {user ? <Link to="/new" className="button">{m.home.addFirst}</Link> : <p className="muted">{m.home.signInToAdd}</p>}
               </>
             )}
           </div>

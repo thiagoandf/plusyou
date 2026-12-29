@@ -8,6 +8,7 @@ import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { Layout } from "./components/Layout.tsx";
 import { startOffline } from "./lib/pwa.ts";
+import { AdminPage } from "./pages/AdminPage.tsx";
 import { EditPage } from "./pages/EditPage.tsx";
 import { HomePage } from "./pages/HomePage.tsx";
 import { NotFound } from "./pages/NotFound.tsx";
@@ -21,6 +22,7 @@ const router = createBrowserRouter([
       { path: "/new", element: <EditPage key="new" /> },
       { path: "/recipes/:slug", element: <RecipePage /> },
       { path: "/recipes/:slug/edit", element: <EditPage key="edit" /> },
+      { path: "/admin", element: <AdminPage /> },
       { path: "*", element: <NotFound /> },
     ],
   },

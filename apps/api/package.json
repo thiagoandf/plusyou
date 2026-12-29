@@ -14,7 +14,8 @@
   },
   "dependencies": {
     "@plusyou/core": "*",
-    "hono": "^5.0.6"
+    "hono": "^5.0.6",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.2",

@@ -1,11 +1,13 @@
 import { PlusIcon } from "@phosphor-icons/react";
+import { canManageUsers } from "@plusyou/core";
 import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { useUsingSavedCopy } from "../api/saved-copy.ts";
-import { setToken, useCanEdit } from "../api/session.ts";
+import { setSession, useUser } from "../api/session.ts";
 import { SITE_NAME } from "../config.ts";
 import { setLanguage, useLanguage, useMessages } from "../i18n/index.ts";
 import { hasUpdate } from "../lib/pwa.ts";
+import { actorName } from "./EventList.tsx";
 import { Converter } from "./Converter.tsx";
 import { LanguageSwitch } from "./LanguageSwitch.tsx";
 import { SignInDialog } from "./SignInDialog.tsx";
@@ -22,9 +24,10 @@ function useUpdateOnNavigation() {
 }
 
 export function Layout() {
-  const m = useMessages().layout;
+  const messages = useMessages();
+  const m = messages.layout;
   const language = useLanguage();
-  const canEdit = useCanEdit();
+  const user = useUser();
   const usingSavedCopy = useUsingSavedCopy();
   const [converterOpen, setConverterOpen] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
@@ -42,7 +45,8 @@ export function Layout() {
             <button type="button" className="link-button" aria-expanded={converterOpen} onClick={() => setConverterOpen(!converterOpen)}>
               {m.converter}
             </button>
-            {canEdit ? (
+            {user && canManageUsers(user) && <Link to="/admin" className="link-button admin-link">{m.admin}</Link>}
+            {user ? (
               <Link to="/new" className="button add-recipe" aria-label={m.addRecipe}>
                 <PlusIcon aria-hidden="true" /><span>{m.addRecipe}</span>
               </Link>
@@ -57,10 +61,11 @@ export function Layout() {
         {usingSavedCopy && <p className="saved-copy" role="status">{m.savedCopy}</p>}
         <Outlet />
       </main>
-      {canEdit && (
+      {user && (
         <footer className="site-footer">
-          {m.canEdit}{" "}
-          <button type="button" className="link-button" onClick={() => setToken(null)}>{m.signOut}</button>
+          {m.signedInAs(actorName(user, messages), messages.roles[user.role])}{" "}
+          {canManageUsers(user) && <Link to="/admin" className="link-button">{messages.people.pageTitle}</Link>}
+          <button type="button" className="link-button" onClick={() => setSession(null)}>{m.signOut}</button>
         </footer>
       )}
       {converterOpen && <Converter onClose={() => setConverterOpen(false)} />}

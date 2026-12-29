@@ -1,4 +1,4 @@
-import { refreshSavedCopy } from "../api/client.ts";
+import { refreshSavedCopy, refreshSession } from "../api/client.ts";
 
 const REFRESH_MS = 10 * 60 * 1000;
 
@@ -14,6 +14,7 @@ export const hasUpdate = () => updated;
 export async function startOffline() {
   let refreshed = Date.now();
   void refreshSavedCopy();
+  void refreshSession();
   window.addEventListener("online", refreshSavedCopy);
 
   let registration: ServiceWorkerRegistration | undefined;
@@ -22,6 +23,7 @@ export async function startOffline() {
     if (document.visibilityState !== "visible" || Date.now() - refreshed < REFRESH_MS) return;
     refreshed = Date.now();
     void refreshSavedCopy();
+    void refreshSession();
     registration?.update().catch(() => {});
   });
 
