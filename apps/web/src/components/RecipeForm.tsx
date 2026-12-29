@@ -1,7 +1,7 @@
-import { type Language, languageInfo, parseIngredientList, parseStepList, RECIPE_UNITS, type Recipe, type RecipeInput, recipeInput } from "@plusyou/core";
+import { type Language, languageInfo, parseIngredientList, parseStepList, RECIPE_UNITS, type Recipe, recipeChanges, type RecipeInput, recipeInput } from "@plusyou/core";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useBlocker } from "react-router";
-import { ApiError } from "../api/client.ts";
+import { ApiError, api } from "../api/client.ts";
 import { setSession } from "../api/session.ts";
 import { errorText, explainIssue } from "../i18n/errors.ts";
 import { useMessages } from "../i18n/index.ts";
@@ -21,6 +21,7 @@ import {
   toRecipeInput,
   writtenLanguages,
 } from "../lib/recipe-form.ts";
+import { ChangeList } from "./ChangeList.tsx";
 import { LanguageSwitch } from "./LanguageSwitch.tsx";
 import { Panel } from "./Panel.tsx";
 import { RowList } from "./RowList.tsx";
@@ -35,7 +36,8 @@ export function RecipeForm({ recipe, initialLanguage, knownTags, onSave, onSaved
   recipe?: Recipe;
   initialLanguage: Language;
   knownTags: string[];
-  onSave: (input: RecipeInput) => Promise<Recipe>;
+  /** `version` is the updatedAt of the version being replaced. */
+  onSave: (input: RecipeInput, version?: string) => Promise<Recipe>;
   onSaved: (recipe: Recipe) => void;
   onCancel: () => void;
 }) {
@@ -45,6 +47,8 @@ export function RecipeForm({ recipe, initialLanguage, knownTags, onSave, onSaved
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
+  // What the recipe became while it was being edited here; null when it was deleted.
+  const [conflict, setConflict] = useState<{ current: Recipe | null } | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const errorBox = useRef<HTMLDivElement>(null);
   const saved = useRef(false);
@@ -96,11 +100,15 @@ export function RecipeForm({ recipe, initialLanguage, knownTags, onSave, onSaved
   }, [dirty]);
 
   useEffect(() => {
-    if (errors.length) errorBox.current?.focus();
-  }, [errors]);
+    if (errors.length || conflict) errorBox.current?.focus();
+  }, [errors, conflict]);
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
+    void save(recipe?.updatedAt);
+  }
+
+  async function save(version: string | undefined) {
     const input = toRecipeInput(form);
     const check = recipeInput.safeParse(input);
     if (!check.success) {
@@ -108,12 +116,25 @@ export function RecipeForm({ recipe, initialLanguage, knownTags, onSave, onSaved
       return;
     }
     setErrors([]);
+    setConflict(null);
     setSaving(true);
     try {
-      const result = await onSave(input);
+      const result = await onSave(input, version);
       saved.current = true;
       onSaved(result);
     } catch (error) {
+      if (recipe && error instanceof ApiError && error.status === 412) {
+        try {
+          setConflict({ current: await api.getRecipeToEdit(recipe.slug).catch((problem) => {
+            if (problem instanceof ApiError && problem.status === 404) return null;
+            throw problem;
+          }) });
+        } catch (problem) {
+          setErrors([errorText(problem, m)]);
+        }
+        setSaving(false);
+        return;
+      }
       setSaving(false);
       if (error instanceof ApiError && error.status === 401) {
         setSession(null);
@@ -140,6 +161,17 @@ export function RecipeForm({ recipe, initialLanguage, knownTags, onSave, onSaved
           <div className="error-box" role="alert" tabIndex={-1} ref={errorBox}>
             <p>{m.form.notSaved}</p>
             <ul>{errors.map((error, index) => <li key={index}>{error}</li>)}</ul>
+          </div>
+        )}
+
+        {conflict && (
+          <div className="error-box" role="alert" tabIndex={-1} ref={errorBox}>
+            <p>{conflict.current ? m.form.conflict : m.form.conflictDeleted}</p>
+            {conflict.current && <ChangeList changes={recipeChanges(recipe ?? null, conflict.current)} />}
+            <p className="hint">{conflict.current ? m.form.conflictHint : m.form.conflictDeletedHint}</p>
+            <button type="button" className="button" disabled={saving} onClick={() => save(conflict.current?.updatedAt)}>
+              {m.form.saveAnyway}
+            </button>
           </div>
         )}
 

@@ -5,10 +5,10 @@ import worker, { type Env } from "../src/index.ts";
 
 const bindings = env as unknown as Env & { TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1] };
 
-async function call(method: string, path: string, body?: unknown, token: string | null = "test-edit") {
+async function call(method: string, path: string, body?: unknown, token: string | null = "test-edit", headers = {}) {
   const request = new Request(`https://recipes.test/api${path}`, {
     method,
-    headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
+    headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }), ...headers },
     body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
   });
   const response = await worker.fetch(request as never, bindings, {} as never);
@@ -82,10 +82,25 @@ describe("recipes", () => {
     expect((await call("GET", "/export")).body.recipes).toHaveLength(3);
   });
 
+  it("refuses to overwrite a version the sender hasn't seen", async () => {
+    const first = (await call("POST", "/recipes", { title: "Soup" })).body;
+    const from = (updatedAt: string) => ({ "If-Match": `"${updatedAt}"` });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const second = await call("PUT", "/recipes/soup", { title: "Ana's soup" }, "test-edit", from(first.updatedAt));
+    expect(second.status).toBe(200);
+    expect((await call("PUT", "/recipes/soup", { title: "Bia's soup" }, "test-edit", from(first.updatedAt))).status).toBe(412);
+    expect((await call("GET", "/recipes/soup")).body.title).toBe("Ana's soup");
+    await call("DELETE", "/recipes/soup");
+    expect((await call("PUT", "/recipes/soup", { title: "Soup" }, "test-edit", from(second.body.updatedAt))).status).toBe(412);
+    expect((await call("PUT", "/recipes/soup", { title: "Soup" })).status).toBe(201);
+  });
+
   it("explains invalid input", async () => {
     const invalid = await call("POST", "/recipes", { title: "x", ingredients: [{ name: "egg", quantity: "lots" }] });
     expect(invalid.status).toBe(422);
-    expect(invalid.body.error.issues[0].path).toBe("ingredients.0.quantity");
+    expect(invalid.body.error.issues).toEqual([{ path: "ingredients.0.quantity", message: 'Cannot read "lots" as an amount' }]);
+    const several = await call("POST", "/recipes", { title: "", ingredients: [{ name: "", quantity: "lots" }] });
+    expect(several.body.error.issues.map((issue: { path: string }) => issue.path).sort()).toEqual(["ingredients.0.name", "ingredients.0.quantity", "title"]);
     expect((await call("POST", "/recipes", "{nope")).status).toBe(400);
     expect((await call("PUT", "/recipes/Bad_Slug", { title: "x" })).status).toBe(400);
     expect((await call("POST", "/recipes", { title: "x", notes: "y".repeat(1_100_000) })).status).toBe(413);

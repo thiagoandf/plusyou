@@ -47,7 +47,11 @@
 .recipe-body { align-items: start; }
 .measure-controls { gap: 0.75rem; border-bottom: 1px solid var(--border); }
 .section-title { padding: 1.1rem 0.75rem 0.4rem; border-bottom: 1px solid var(--border); }
-.ingredients { display: grid; grid-template-columns: auto minmax(10.5ch, max-content) minmax(0, 1fr); }
+/* One grid for every section, so amounts and names line up all the way down. */
+.ingredient-sections { display: grid; grid-template-columns: auto minmax(10.5ch, max-content) minmax(0, 1fr); }
+.ingredient-sections > section, .ingredients { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
+.ingredient-sections .section-title { grid-column: 1 / -1; }
+.untick { grid-column: 1 / -1; justify-self: start; padding: 0 0.75rem; }
 .ingredients li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; gap: 0.75rem; align-items: baseline; padding: 0.5rem 0.75rem; }
 .ingredients li + li, .method li + li { border-top: 1px solid var(--border); }
 .ingredients input { align-self: start; margin-top: 0.2rem; }
@@ -76,6 +80,8 @@
 .paste .field > span { text-transform: none; letter-spacing: 0; }
 .error-box { padding: 0.75rem; border: 1px solid color-mix(in oklch, var(--danger), transparent 60%); background: color-mix(in oklch, var(--danger), transparent 92%); }
 .error-box p { color: var(--danger); font-weight: 500; }
+.error-box .hint, .error-box .changes p { color: inherit; font-weight: 400; }
+.error-box .hint { margin: 0.5rem 0 0.75rem; }
 .form-actions { position: sticky; bottom: 0; padding: 0.75rem 0; background: var(--background); }
 
 /* History, people and activity */
@@ -114,6 +120,9 @@
   .ingredient-fields { grid-template-columns: 5.5rem 6.5rem 2fr 1.5fr; }
   .ingredient-fields input:nth-child(n + 3) { grid-column: auto; }
   .index-row { grid-template-columns: minmax(0, 1fr) 9rem 11.5rem 7.5rem; align-items: center; padding-block: 0.55rem; }
+  .no-yield .index-row { grid-template-columns: minmax(0, 1fr) 15rem 11.5rem; }
+  .no-time .index-row { grid-template-columns: minmax(0, 1fr) 15rem 7.5rem; }
+  .no-time.no-yield .index-row { grid-template-columns: minmax(0, 1fr) 15rem; }
   .index-head { display: grid; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 0.75rem; text-transform: uppercase; }
   .index-head > :last-child { text-align: right; }
   .index-name { grid-column: auto; }
@@ -132,7 +141,7 @@
 
 @media print {
   :root { --background: #fff; --panel: #fff; --raised: #fff; --foreground: #000; --muted: #444; --border: #bbb; color-scheme: light; }
-  .site-header, .site-footer, .history, .converter, .recipe-actions, .language-switch, .measure-controls, .amount-popup { display: none; }
+  .site-header, .site-footer, .history, .untick, .converter, .recipe-actions, .language-switch, .measure-controls, .amount-popup { display: none; }
   main { padding: 0; }
   .recipe-body { grid-template-columns: 17rem 1fr; }
   .ingredients-panel.pinned { position: static; }

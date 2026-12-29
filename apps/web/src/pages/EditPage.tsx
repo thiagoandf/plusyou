@@ -1,14 +1,37 @@
 import { localizeSummary } from "@plusyou/core";
+import { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { ApiError, api } from "../api/client.ts";
+import { useUser } from "../api/session.ts";
 import { Problem } from "../components/Problem.tsx";
 import { RecipeForm } from "../components/RecipeForm.tsx";
+import { SignInDialog } from "../components/SignInDialog.tsx";
 import { useMessages, useRecipeLanguage } from "../i18n/index.ts";
 import { useAsync } from "../lib/hooks.ts";
 import { NotFound } from "./NotFound.tsx";
 
-/** Creates a recipe at /new, or edits the one named in the URL. */
+/** Asks for a code first, so nobody fills in a form they can't save. */
 export function EditPage() {
+  const m = useMessages();
+  const user = useUser();
+  const [signingIn, setSigningIn] = useState(false);
+  // Being signed out later must not close the form, which may hold unsaved work.
+  const admitted = useRef(false);
+  if (user) admitted.current = true;
+  if (admitted.current) return <Editor />;
+  return (
+    <div className="empty">
+      <title>{m.signIn.title}</title>
+      <h1>{m.signIn.title}</h1>
+      <p>{m.signIn.explanation}</p>
+      <button type="button" className="button" onClick={() => setSigningIn(true)}>{m.signIn.submit}</button>
+      {signingIn && <SignInDialog onClose={() => setSigningIn(false)} />}
+    </div>
+  );
+}
+
+/** Creates a recipe at /new, or edits the one named in the URL. */
+function Editor() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const recipe = useAsync(async (signal) => (slug ? await api.getRecipeToEdit(slug, signal) : null), [slug]);
@@ -30,7 +53,7 @@ export function EditPage() {
         recipe={recipe.data ?? undefined}
         initialLanguage={language}
         knownTags={(tags.data ?? []).map(({ tag }) => tag)}
-        onSave={(input) => (slug ? api.replaceRecipe(slug, input) : api.createRecipe(input))}
+        onSave={(input, version) => (slug ? api.replaceRecipe(slug, input, version) : api.createRecipe(input))}
         onSaved={(saved) => navigate(`/recipes/${saved.slug}`, { replace: true })}
         onCancel={() => navigate(slug ? `/recipes/${slug}` : "/")}
       />

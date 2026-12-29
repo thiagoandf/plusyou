@@ -80,13 +80,14 @@ curl -X PUT "$BASE/recipes/grandmas-carrot-cake" \
    - Leave `source` and `tags` as they are. They are shared, so use English tags for all recipes.
    - Keep names of dishes that aren't normally translated, such as "Brigadeiro".
 
-`PUT` replaces the whole recipe, translations included. To change one field, `GET` it, edit the result and send all of it back.
+`PUT` replaces the whole recipe, translations included. To change one field, `GET` it, edit the result and send all of it back. Add the header `If-Match: "<updatedAt>"` with the `updatedAt` you got, so you don't undo a change made in between.
 
 ## Errors
 
 Errors look like `{ "error": { "message": "...", "issues": [{ "path": "ingredients.0.quantity", "message": "..." }] } }`.
 
 - `401`: missing or wrong token
+- `412`: the recipe changed after the version named in `If-Match`
 - `403`: the account may not change this recipe
 - `422`: a field is invalid; `issues` says which. Unknown fields are rejected, so typos don't lose data.
 - `400`: malformed JSON or slug

@@ -28,14 +28,15 @@ export class ApiError extends Error {
 
 async function request<T>(
   path: string,
-  { method = "GET", body, token = getToken(), signal }: {
+  { method = "GET", body, token = getToken(), signal, headers: extra }: {
     method?: string;
     body?: unknown;
     token?: string | null;
     signal?: AbortSignal;
+    headers?: Record<string, string>;
   } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...extra };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
   let response: Response;
@@ -91,7 +92,7 @@ export async function refreshSavedCopy() {
 }
 
 /** Keeps the saved copy in step after a change. */
-async function write<T>(path: string, options: { method: string; body?: unknown }): Promise<T> {
+async function write<T>(path: string, options: { method: string; body?: unknown; headers?: Record<string, string> }): Promise<T> {
   const result = await request<T>(path, options);
   void refreshSavedCopy();
   return result;
@@ -114,8 +115,9 @@ export const api = {
   /** Never the saved copy: editing an old version would undo newer changes. */
   getRecipeToEdit: (slug: string, signal?: AbortSignal) => request<Recipe>(recipePath(slug), { signal }),
   createRecipe: (recipe: RecipeInput) => write<Recipe>("/recipes", { method: "POST", body: recipe }),
-  replaceRecipe: (slug: string, recipe: RecipeInput) =>
-    write<Recipe>(recipePath(slug), { method: "PUT", body: recipe }),
+  /** Fails with status 412 if the recipe is no longer the version given. */
+  replaceRecipe: (slug: string, recipe: RecipeInput, version?: string) =>
+    write<Recipe>(recipePath(slug), { method: "PUT", body: recipe, headers: version ? { "If-Match": `"${version}"` } : {} }),
   deleteRecipe: (slug: string) => write<void>(recipePath(slug), { method: "DELETE" }),
   /** Null for a recipe that never existed. */
   getHistory: (slug: string, signal?: AbortSignal) =>

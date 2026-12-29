@@ -9,6 +9,9 @@ import { normalizeUnit, RECIPE_UNITS } from "./units.ts";
  * and any agent that writes recipes; GET /api/schema serves it as JSON Schema.
  */
 
+// Zod can compile validators with `new Function`, which Workers and the website's security policy both forbid.
+z.config({ jitless: true });
+
 const optionalText = (max: number) =>
   z.string().trim().max(max).nullish().transform((value) => value || null);
 
@@ -41,6 +44,12 @@ export const ingredientInput = z
   .strictObject({
     quantity: z
       .union([z.number().nonnegative().max(1_000_000), z.string().max(40)])
+      // Checked here, not in the transform below, so it's reported along with every other mistake.
+      .superRefine((value, ctx) => {
+        if (typeof value === "string" && value.trim() && !parseQuantity(value)) {
+          ctx.addIssue({ code: "custom", message: `Cannot read "${value}" as an amount` });
+        }
+      })
       .nullish()
       .describe('A number, or text such as "1 1/2", "½" or "2-3". Omit for "to taste".'),
     quantityMax: z
@@ -61,11 +70,7 @@ export const ingredientInput = z
     if (typeof quantity === "number") {
       amount.quantity = quantity;
     } else if (quantity?.trim()) {
-      const parsed = parseQuantity(quantity);
-      if (!parsed) {
-        ctx.addIssue({ code: "custom", path: ["quantity"], message: `Cannot read "${quantity}" as an amount` });
-        return z.NEVER;
-      }
+      const parsed = parseQuantity(quantity)!;
       amount = { quantity: parsed.quantity, quantityMax: parsed.quantityMax ?? amount.quantityMax };
     }
     if (amount.quantityMax !== null && (amount.quantity === null || amount.quantityMax < amount.quantity)) {

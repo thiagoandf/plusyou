@@ -36,5 +36,7 @@ export default defineConfig({
       },
     }),
   ],
+  // One bundle on purpose: the service worker saves all of it on the first visit anyway.
+  build: { chunkSizeWarningLimit: 700 },
   server: { proxy: { "/api": "http://localhost:8787" } },
 });

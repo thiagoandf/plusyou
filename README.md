@@ -21,6 +21,7 @@ Where to make common changes:
 - **A new recipe language:** add it in `packages/core/src/language.ts`, then its unit names in `unit-names.ts` and the website's texts in `apps/web/src/i18n`.
 - **Wording on the website:** `apps/web/src/i18n/en.ts` and `pt-BR.ts`. The type checker reports a text missing from either.
 - **The name of a tag in Portuguese:** `tagNames` in `apps/web/src/i18n/pt-BR.ts`. Tags are stored in English.
+- **Security headers:** `apps/web/public/_headers`. A script or service from another address has to be allowed there.
 - **Icon:** `apps/web/public/favicon.svg`, and the PNG versions of it in `apps/web/public/icons`.
 - **Name and colours:** `apps/web/src/config.ts` and the variables at the top of `apps/web/src/styles/base.css`.
 - **A new recipe field:** `packages/core/src/recipe.ts`, a new file in `apps/api/migrations`, `apps/api/src/storage/d1.ts`, then the form and recipe page.
@@ -57,7 +58,7 @@ cp apps/api/.dev.vars.example apps/api/.dev.vars
 npm run dev
 ```
 
-Open http://localhost:5173 and sign in with `dev-edit-token`. `npm test` and `npm run typecheck` check everything.
+Open http://localhost:5173 and sign in with `dev-edit-token`. `npm run check` runs the type checker and every test.
 
 ## Deploy to your subdomain
 
@@ -77,6 +78,8 @@ The site runs at https://recipes.thiago.page. The database and both secrets alre
 4. In the Worker's settings, add two secrets, each generated with `openssl rand -hex 32`: `EDIT_TOKEN` for you, the site owner, and `AGENT_TOKEN` for an import agent.
 
 The subdomain is set under `routes` in `wrangler.jsonc`. It must not already have a CNAME record.
+
+The build runs `npm run check` first, so a push that breaks a test is not deployed.
 
 Cloudflare's default build token cannot change databases, so a push does not apply new migrations. Run those in the D1 console before pushing the code that needs them.
 

@@ -19,6 +19,7 @@ import { LanguageSwitch } from "../components/LanguageSwitch.tsx";
 import { Panel } from "../components/Panel.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { SITE_NAME } from "../config.ts";
+import { useCookingProgress } from "../lib/cooking.ts";
 import { formatMinutes, isUrl } from "../lib/format.ts";
 import { errorText } from "../i18n/errors.ts";
 import { setRecipeLanguage, useMessages, useRecipeLanguage } from "../i18n/index.ts";
@@ -54,7 +55,7 @@ function LoadedRecipe({ slug }: { slug: string }) {
   if (!data) return <p className="muted">{m.loadingRecipe}</p>;
   return (
     <>
-      <RecipeView recipe={data} canChange={user !== null && (history.data?.canChange ?? canChangeRecipe(user, null))} />
+      <RecipeView key={data.updatedAt} recipe={data} canChange={user !== null && (history.data?.canChange ?? canChangeRecipe(user, null))} />
       {historyPanel}
     </>
   );
@@ -90,7 +91,9 @@ function RecipeView({ recipe: stored, canChange }: { recipe: Recipe; canChange: 
   const base = recipe.servings ?? 1;
   const yieldUnit = recipe.servings === null ? m.recipe.timesRecipe : (recipe.servingsUnit ?? languageInfo(recipe.language).servings);
   const step = recipe.servings === null ? 0.5 : 1;
-  const [yieldText, setYieldText] = useState(String(base));
+  const [progress, setProgress] = useCookingProgress(stored);
+  const yieldText = progress.yieldText ?? String(base);
+  const setYieldText = (text: string) => setProgress({ yieldText: text === String(base) ? null : text });
   const wanted = Number(yieldText) > 0 ? Number(yieldText) : base;
   const adjust = (by: number) => setYieldText(String(Math.max(wanted + by, step)));
 
@@ -190,7 +193,7 @@ function RecipeView({ recipe: stored, canChange }: { recipe: Recipe; canChange: 
             </div>
           </div>
           {recipe.ingredients.length ? (
-            <IngredientList ingredients={recipe.ingredients} factor={wanted / base} system={system} language={recipe.language} />
+            <IngredientList ticked={progress.ticked} onTick={(ticked) => setProgress({ ticked })} ingredients={recipe.ingredients} factor={wanted / base} system={system} language={recipe.language} />
           ) : (
             <p className="panel-body muted">{m.recipe.noIngredients}</p>
           )}

@@ -58,6 +58,10 @@ export function createApp(services: Services) {
     onError: (c) => c.json({ error: { message: "Recipe is larger than 1 MB" } }, 413),
   });
 
+  app.use(async (c, next) => {
+    await next();
+    c.header("X-Content-Type-Options", "nosniff");
+  });
   app.notFound(notFound);
   app.onError((error, c) => {
     if (error instanceof HTTPException) {
@@ -78,7 +82,7 @@ export function createApp(services: Services) {
         "GET /api/recipes?q=&tag=&tag=": "Recipe summaries; words and tags must all match",
         "GET /api/recipes/:slug": "One full recipe",
         "POST /api/recipes": "Create a recipe; the slug is derived from the title",
-        "PUT /api/recipes/:slug": "Create or fully replace the recipe at this slug; safe to retry",
+        "PUT /api/recipes/:slug": "Create or fully replace the recipe at this slug; safe to retry. Send If-Match: \"<updatedAt>\" to refuse if it changed since",
         "DELETE /api/recipes/:slug": "Delete a recipe",
         "GET /api/export": "Every full recipe, for backups",
         "GET /api/recipes/:slug/history": "Who changed a recipe and how; needs a token",
@@ -144,6 +148,11 @@ export function createApp(services: Services) {
     const user = c.get("user");
     const existing = await store.get(slug);
     if (existing && !canChangeRecipe(user, existing.createdBy)) return forbidden(c);
+    // An editor says which version it started from, so it can't undo a change it hasn't seen.
+    const startedFrom = c.req.header("If-Match");
+    if (startedFrom && startedFrom !== `"${existing?.recipe.updatedAt}"`) {
+      return c.json({ error: { message: "The recipe has changed since this version was read" } }, 412);
+    }
     const now = new Date().toISOString();
     const recipe = { ...body, slug, createdAt: existing?.recipe.createdAt ?? now, updatedAt: now };
     const event = recipeEvent(user, existing ? "recipe.update" : "recipe.create", existing, recipe);
