@@ -2,17 +2,18 @@ import { localizeSummary } from "@plusyou/core";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client.ts";
 import { useUser } from "../api/session.ts";
+import { LanguageSwitch } from "../components/LanguageSwitch.tsx";
 import { Panel } from "../components/Panel.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { RecipeIndex } from "../components/RecipeIndex.tsx";
 import { TagFilter } from "../components/TagFilter.tsx";
 import { SITE_NAME } from "../config.ts";
-import { useLanguage, useMessages } from "../i18n/index.ts";
+import { setRecipeLanguage, useMessages, useRecipeLanguage } from "../i18n/index.ts";
 import { useAsync, useDebounced } from "../lib/hooks.ts";
 
 export function HomePage() {
   const user = useUser();
-  const language = useLanguage();
+  const language = useRecipeLanguage();
   const m = useMessages();
   // Filters live in the URL, so a filtered list can be bookmarked and Back works.
   const [params, setParams] = useSearchParams();
@@ -50,6 +51,10 @@ export function HomePage() {
             value={query}
             onChange={(e) => update({ query: e.target.value }, true)}
           />
+          <div className="field">
+            <span>{m.layout.recipeLanguage}</span>
+            <LanguageSwitch value={language} onChange={setRecipeLanguage} label={m.layout.recipeLanguage} />
+          </div>
           <TagFilter tags={tags.data ?? []} selected={selected} onChange={(next) => update({ tags: next })} />
         </div>
       </Panel>

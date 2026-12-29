@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import { ApiError, api } from "../api/client.ts";
 import { Problem } from "../components/Problem.tsx";
 import { RecipeForm } from "../components/RecipeForm.tsx";
-import { useLanguage, useMessages } from "../i18n/index.ts";
+import { useMessages, useRecipeLanguage } from "../i18n/index.ts";
 import { useAsync } from "../lib/hooks.ts";
 import { NotFound } from "./NotFound.tsx";
 
@@ -12,7 +12,7 @@ export function EditPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const recipe = useAsync(async (signal) => (slug ? await api.getRecipeToEdit(slug, signal) : null), [slug]);
-  const language = useLanguage();
+  const language = useRecipeLanguage();
   const m = useMessages();
   const tags = useAsync(api.listTags, []);
 

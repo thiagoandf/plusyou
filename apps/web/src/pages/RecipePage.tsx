@@ -6,6 +6,7 @@ import {
   localizeRecipe,
   type MeasureSystem,
   type Recipe,
+  recipeLanguages,
 } from "@plusyou/core";
 import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
@@ -14,12 +15,13 @@ import { ApiError, api } from "../api/client.ts";
 import { useUser } from "../api/session.ts";
 import { HistoryPanel } from "../components/HistoryPanel.tsx";
 import { IngredientList } from "../components/IngredientList.tsx";
+import { LanguageSwitch } from "../components/LanguageSwitch.tsx";
 import { Panel } from "../components/Panel.tsx";
 import { Problem } from "../components/Problem.tsx";
 import { SITE_NAME } from "../config.ts";
 import { formatMinutes, isUrl } from "../lib/format.ts";
 import { errorText } from "../i18n/errors.ts";
-import { useLanguage, useMessages } from "../i18n/index.ts";
+import { setRecipeLanguage, useMessages, useRecipeLanguage } from "../i18n/index.ts";
 import { tagName } from "../i18n/tags.ts";
 import { useAsync, useWakeLock } from "../lib/hooks.ts";
 import { readStored, writeStored } from "../lib/storage.ts";
@@ -77,7 +79,7 @@ function useMeasureSystem() {
 
 function RecipeView({ recipe: stored, canChange }: { recipe: Recipe; canChange: boolean }) {
   const m = useMessages();
-  const recipe = localizeRecipe(stored, useLanguage());
+  const recipe = localizeRecipe(stored, useRecipeLanguage());
   const navigate = useNavigate();
   const [system, setSystem] = useMeasureSystem();
   const [keepAwake, setKeepAwake] = useState(false);
@@ -115,6 +117,9 @@ function RecipeView({ recipe: stored, canChange }: { recipe: Recipe; canChange: 
       <title>{`${recipe.title} · ${SITE_NAME}`}</title>
       <header className="recipe-head">
         <div>
+          {recipeLanguages(stored).length > 1 && (
+            <LanguageSwitch value={recipe.language} onChange={setRecipeLanguage} label={m.layout.recipeLanguage} />
+          )}
           <h1>{recipe.title}</h1>
           {recipe.description && <p className="lede">{recipe.description}</p>}
           {(prepMinutes !== null || cookMinutes !== null || source || recipe.tags.length > 0) && (

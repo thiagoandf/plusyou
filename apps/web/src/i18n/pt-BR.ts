@@ -14,7 +14,8 @@ export const ptBR: Messages = {
 
   layout: {
     navigation: "Principal",
-    language: "Idioma",
+    language: "Idioma do site",
+    recipeLanguage: "Receitas em",
     converter: "Conversor",
     addRecipe: "Nova receita",
     signIn: "Entrar",

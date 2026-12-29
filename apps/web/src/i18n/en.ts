@@ -13,7 +13,8 @@ export const en = {
 
   layout: {
     navigation: "Main",
-    language: "Language",
+    language: "Site language",
+    recipeLanguage: "Recipes in",
     converter: "Converter",
     addRecipe: "Add recipe",
     signIn: "Sign in",
